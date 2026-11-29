@@ -551,7 +551,8 @@ mansion.exe --smoke     # автопроверка: старт на 1-м эта�
                         # касания, закрытый джип до победы, 69 и 70 дробин,
                         # вход в джип после смерти босса: два слайда про
                         # записку и Лёху, загрузка лесопилки, её размер,
-                        # три кубка, дверь и восемь монстров,
+                        # три кубка, дверь, восемь монстров и финальная
+                        # победа после сбора кубков,
                         # меню, вход в настройки, переназначение обеих клавиш,
                         # прицел по направлению движения и возврат в меню по Esc
 mansion.exe --screens   # сохранить shot_*.bmp с разными сценами
@@ -579,9 +580,10 @@ mansion.exe --screens
 | ![Победа на лесопилке](screenshots/shot_win.png) | ![Паук спускается на паутине](screenshots/shot_spider.png) |
 | ![Настройки управления](screenshots/shot_settings.png) | ![Дверь-лифт на техническом этаже](screenshots/shot_elevator.png) |
 | ![Вестибюль: платформы и пропасть](screenshots/shot_level3.png) | ![Ночная парковка и босс у джипа](screenshots/shot_parking.png) |
-| ![Заброшенная лесопилка: пила и кубок](screenshots/shot_sawmill.png) | ![Слайд: записка с адресом лесопилки](screenshots/shot_slide_notice.png) |
-| ![Слайд: «Теперь то ты за всё ответишь, Алексей!»](screenshots/shot_slide_alexey.png) | ![Выбор уровня](screenshots/shot_levelselect.png) |
-| ![Слайд: джип Лёхиного водилы](screenshots/shot_slide_parking.png) | ![Слайд: на стене «Лёха был здесь»](screenshots/shot_slide3.png) |
+| ![Заброшенная лесопилка: пила и кубок](screenshots/shot_sawmill.png) | ![Дверь лесопилки с тремя замками](screenshots/shot_sawmill_door.png) |
+| ![Слайд: записка с адресом лесопилки](screenshots/shot_slide_notice.png) | ![Слайд: «Теперь то ты за всё ответишь, Алексей!»](screenshots/shot_slide_alexey.png) |
+| ![Выбор уровня](screenshots/shot_levelselect.png) | ![Слайд: джип Лёхиного водилы](screenshots/shot_slide_parking.png) |
+| ![Слайд: на стене «Лёха был здесь»](screenshots/shot_slide3.png) | |
 
 ## Идеи для продолжения
 

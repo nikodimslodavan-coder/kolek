@@ -406,6 +406,26 @@ void Game::makeScenarios()
     screenshot("shot_sawmill.bmp");
     SDL_RenderPresent(ren);
 
+    // 6g — дверь лесопилки: все кубки собраны, замки горят
+    resetWorld(4);
+    state = ST_PLAY;
+    monsters.clear();
+    for (CupItem& c : cups) {
+        c.taken = true;
+        lvl.rows[c.ty][c.tx] = '.';
+    }
+    cupsGot = static_cast<int>(cups.size());
+    player.x = 93 * 16.0f + 3.0f;
+    player.y = 20 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_sawmill_door.bmp");
+    SDL_RenderPresent(ren);
+
     // 7 — победа на лесопилке
     resetWorld(4);
     monsters.clear();
