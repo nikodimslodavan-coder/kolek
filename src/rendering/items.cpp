@@ -9,16 +9,79 @@ void Game::drawDoor()
     if (door.w <= 0) return;
     // На парковке роль двери играет джип — его рисует фон.
     if (levelIndex == 3) return;
-    // На техническом этаже выход — грузовой лифт.
-    if (levelIndex == 1) {
-        drawElevatorDoor();
-        return;
-    }
     int x = sx(door.x);
     int y = sy(door.y);
     int w = static_cast<int>(door.w);
     int h = static_cast<int>(door.h);
     if (x < -80 || x > VIEW_W + 40) return;
+    // На лесопилке — тяжёлая ржавая дверь с зарешёченным окошком.
+    if (levelIndex == 4) {
+        bool unlocked = (cupsGot >= static_cast<int>(cups.size()));
+        SDL_SetRenderDrawColor(ren, 26, 20, 16, 255);
+        SDL_Rect frame{x - 3, y - 3, w + 6, h + 6};
+        SDL_RenderFillRect(ren, &frame);
+        SDL_SetRenderDrawColor(ren, 100, 90, 76, 255);
+        SDL_Rect panel{x, y, w, h};
+        SDL_RenderFillRect(ren, &panel);
+
+        // Горизонтальные рёбра жёсткости и заклёпки.
+        SDL_SetRenderDrawColor(ren, 58, 50, 40, 255);
+        for (int i = 1; i <= 3; ++i) {
+            SDL_Rect rib{x + 1, y + i * h / 4 - 1, w - 2, 2};
+            SDL_RenderFillRect(ren, &rib);
+        }
+        for (int i = 0; i < 4; ++i) {
+            fillCircle(x + 4, y + 5 + i * 8, 1, SDL_Color{150, 132, 106, 255});
+            fillCircle(x + w - 5, y + 5 + i * 8, 1,
+                       SDL_Color{150, 132, 106, 255});
+        }
+        // Ржавые потёки.
+        SDL_SetRenderDrawColor(ren, 138, 72, 32, 150);
+        SDL_RenderDrawLine(ren, x + 9, y + 3, x + 9, y + h - 5);
+        SDL_RenderDrawLine(ren, x + w - 11, y + 7, x + w - 11, y + h - 8);
+
+        // Зарешёченное окошко.
+        SDL_SetRenderDrawColor(ren, 20, 16, 13, 255);
+        SDL_Rect win{x + 9, y + 5, w - 18, 7};
+        SDL_RenderFillRect(ren, &win);
+        SDL_SetRenderDrawColor(ren, 92, 78, 60, 255);
+        SDL_RenderDrawLine(ren, x + w / 2, y + 5, x + w / 2, y + 12);
+        SDL_RenderDrawLine(ren, x + 9, y + 8, x + w - 9, y + 8);
+
+        // Ручка-рычаг.
+        fillCircle(x + w - 8, y + h / 2 + 4, 2,
+                   SDL_Color{168, 132, 72, 255});
+
+        // Три замка под кубки.
+        for (int i = 0; i < 3; ++i) {
+            int ky = y + 15 + i * 5;
+            bool lit = i < cupsGot;
+            fillCircle(x + 5, ky, 2,
+                       lit ? SDL_Color{255, 214, 90, 255}
+                           : SDL_Color{30, 24, 18, 255});
+        }
+        if (unlocked) {
+            float pulse = 0.5f + 0.5f * std::sin(timeSec * 3.2f);
+            addLight(door.x + door.w * 0.5f, door.y + door.h * 0.5f,
+                     90.0f, SDL_Color{255, 210, 110, 255},
+                     55.0f + 45.0f * pulse);
+            // Тёплый отблеск на металле и светящаяся кромка.
+            SDL_SetRenderDrawColor(ren, 255, 208, 118, 46);
+            SDL_RenderFillRect(ren, &panel);
+            SDL_SetRenderDrawColor(ren, 255, 226, 140,
+                                   static_cast<Uint8>(90 + pulse * 100));
+            SDL_Rect glowLine{x + 2, y + 1, w - 4, 1};
+            SDL_Rect glowSide{x + 1, y + 2, 1, h - 4};
+            SDL_RenderFillRect(ren, &glowLine);
+            SDL_RenderFillRect(ren, &glowSide);
+        }
+        return;
+    }
+    // На техническом этаже выход — грузовой лифт.
+    if (levelIndex == 1) {
+        drawElevatorDoor();
+        return;
+    }
 
     SDL_SetRenderDrawColor(ren, 42, 26, 20, 255);
     SDL_Rect frame{x - 3, y - 3, w + 6, h + 6};
