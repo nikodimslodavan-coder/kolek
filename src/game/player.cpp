@@ -192,6 +192,7 @@ void Game::fireShot(const Input& in)
     shootCd = SHOT_COOLDOWN;
     muzzle = 0.10f;
     gunKick = 0.14f;
+    mpSendShot();
 
     // Мгновенное попадание: дробь летит лучами на всю длину экрана.
     // Прицел вверх/вниз поворачивает дробовик на 30 градусов,

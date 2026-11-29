@@ -141,6 +141,18 @@ int runApplication(int argc, char** argv)
                 }
                 continue;
             }
+            // Ввод имени и сообщений чата. SDL_TEXTINPUT приносит готовые
+            // UTF-8 символы с учётом раскладки и автозамены клавиатуры.
+            if (ev.type == SDL_TEXTINPUT && game.textInputActive()) {
+                game.mpAppendText(ev.text.text);
+                continue;
+            }
+            if (ev.type == SDL_KEYDOWN && game.textInputActive() &&
+                !ev.key.repeat) {
+                game.mpTextKey(ev.key.keysym.scancode);
+                swallowMenu = true;
+                continue;
+            }
             game.touch.handleEvent(ev, winW, winH);
             // Системная кнопка «Назад» может быть нажата и отпущена между
             // двумя кадрами. Запоминаем сам факт нажатия, а не состояние.
@@ -188,11 +200,22 @@ int runApplication(int argc, char** argv)
         while (accumulator >= fixedStep && guard < 8) {
             Input stepIn = in;
             if (!firstStep) {
+                // Один кадр может содержать несколько подшагов физики.
+                // Нажатия и переключения должны сработать только в первом.
                 stepIn.menuUp = stepIn.menuDown = stepIn.menuLeft =
                     stepIn.menuRight = stepIn.confirm = stepIn.back = false;
                 stepIn.secretDoor = false;
+                stepIn.shootPressed = false;
+                stepIn.spacePressed = false;
+                stepIn.restart = false;
             }
             game.update(static_cast<float>(fixedStep), stepIn);
+            if (firstStep) {
+                // Экранные кнопки тоже «отпускаем», чтобы они не сработали
+                // повторно в последующих подшагах этого же кадра.
+                for (int b = 0; b < TB_COUNT; ++b)
+                    game.touch.pressed[b] = false;
+            }
             firstStep = false;
             accumulator -= fixedStep;
             ++guard;

@@ -140,16 +140,22 @@ void Game::drawTouchControls()
         if (!touch.visible(b)) return;
         const SDL_Rect& r = touch.rect[b];
         bool down = touch.held[b];
-        SDL_SetRenderDrawColor(ren, 14, 10, 16, down ? 190 : 120);
-        SDL_RenderFillRect(ren, &r);
+        bool flat = (b == TB_NAME || b == TB_CHAT ||
+                     (b >= TB_AV0 && b <= TB_AV5));
+        if (!flat || down) {
+            SDL_SetRenderDrawColor(ren, 14, 10, 16, down ? 190 : 120);
+            SDL_RenderFillRect(ren, &r);
+        }
         SDL_SetRenderDrawColor(ren,
                                down ? 255 : 226,
                                down ? 216 : 202,
                                down ? 150 : 176,
                                down ? 245 : 170);
         SDL_RenderDrawRect(ren, &r);
-        SDL_Rect inner{r.x + 2, r.y + 2, r.w - 4, r.h - 4};
-        SDL_RenderDrawRect(ren, &inner);
+        if (!flat) {
+            SDL_Rect inner{r.x + 2, r.y + 2, r.w - 4, r.h - 4};
+            SDL_RenderDrawRect(ren, &inner);
+        }
         if (label && *label) {
             int th = 7 * labelScale;
             pixfont::drawTextCentered(ren, r.x + r.w / 2,
@@ -225,16 +231,17 @@ void Game::drawTitleScreen()
     pixfont::drawTextCentered(ren, VIEW_W / 2, 112, "ПРИКЛЮЧЕНИЕ КОЛЯНА", 1,
                               SDL_Color{212, 196, 170, 255});
 
-    const char* items[3] = {"НОВАЯ ИГРА", "НАСТРОЙКИ", "ВЫХОД"};
-    for (int i = 0; i < 3; ++i) {
-        int y = 148 + i * 24;
+    const char* items[4] = {"НОВАЯ ИГРА", "НАСТРОЙКИ",
+                            "СЕТЕВАЯ ИГРА", "ВЫХОД"};
+    for (int i = 0; i < 4; ++i) {
+        int y = 146 + i * 22;
         bool sel = (i == menuIndex);
         if (sel) {
             SDL_SetRenderDrawColor(ren, 70, 54, 28, 210);
-            SDL_Rect bg{VIEW_W / 2 - 92, y - 4, 184, 17};
+            SDL_Rect bg{VIEW_W / 2 - 98, y - 4, 196, 17};
             SDL_RenderFillRect(ren, &bg);
             SDL_SetRenderDrawColor(ren, 214, 174, 92, 220);
-            SDL_Rect ln{VIEW_W / 2 - 92, y + 13, 184, 1};
+            SDL_Rect ln{VIEW_W / 2 - 98, y + 13, 196, 1};
             SDL_RenderFillRect(ren, &ln);
         }
         pixfont::drawTextCentered(ren, VIEW_W / 2, y, items[i], 2,
@@ -242,11 +249,11 @@ void Game::drawTitleScreen()
                                       : SDL_Color{196, 184, 162, 255});
     }
 
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 232,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, 238,
                               touch.enabled ? "↑/↓ - ВЫБОР   ОК - ПОДТВЕРДИТЬ"
                                          : "W/S ИЛИ ↑/↓ - ВЫБОР   ENTER - ОК", 1,
                               SDL_Color{196, 176, 148, 255});
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 248,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, 252,
                               touch.enabled ? "МЕНЮ - ВЫХОД ИЗ ИГРЫ"
                                             : "F11 - ПОЛНЫЙ ЭКРАН", 1,
                               SDL_Color{150, 140, 128, 255});

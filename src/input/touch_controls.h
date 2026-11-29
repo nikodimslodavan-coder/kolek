@@ -7,7 +7,13 @@ namespace kolek {
 
 enum TouchButton {
     TB_LEFT = 0, TB_RIGHT, TB_UP, TB_DOWN, TB_JUMP, TB_SHOOT,
-    TB_BACK, TB_RESTART, TB_COUNT
+    TB_BACK, TB_RESTART,
+    // --- сетевое меню и лобби ---
+    TB_NAME,
+    TB_AV0, TB_AV1, TB_AV2, TB_AV3, TB_AV4, TB_AV5,
+    TB_HOST, TB_JOIN,
+    TB_CHAT, TB_SEND, TB_START,
+    TB_COUNT
 };
 
 // Мультитач-состояние виртуальных кнопок. Кнопки живут в логических
@@ -36,6 +42,18 @@ struct TouchControls {
         // Служебные кнопки: «МЕНЮ» ниже панели патронов.
         rect[TB_BACK]    = SDL_Rect{438,  26, 34, 20 };
         rect[TB_RESTART] = SDL_Rect{184, 238, 112, 26 };
+
+        // Сетевое меню: имя, шесть героев, создать/найти.
+        rect[TB_NAME] = SDL_Rect{ 96,  52, 190, 18 };
+        for (int i = 0; i < 6; ++i)
+            rect[TB_AV0 + i] = SDL_Rect{40 + i * 66, 102, 56, 54};
+        rect[TB_HOST] = SDL_Rect{ 40, 196, 190, 30 };
+        rect[TB_JOIN] = SDL_Rect{250, 196, 190, 30 };
+
+        // Лобби: строка чата, отправка и старт.
+        rect[TB_CHAT]  = SDL_Rect{ 14, 198, 300, 28 };
+        rect[TB_SEND]  = SDL_Rect{320, 198,  56, 28 };
+        rect[TB_START] = SDL_Rect{382, 198,  84, 28 };
     }
 
     bool visible(int b) const
@@ -55,6 +73,14 @@ struct TouchControls {
             case ST_SETTINGS:
                 add(TB_UP); add(TB_DOWN); add(TB_LEFT); add(TB_RIGHT);
                 add(TB_SHOOT); add(TB_BACK);
+                break;
+            case ST_MULTIPLAYER:
+                add(TB_NAME);
+                for (int i = 0; i < 6; ++i) add(TB_AV0 + i);
+                add(TB_HOST); add(TB_JOIN); add(TB_BACK);
+                break;
+            case ST_LOBBY:
+                add(TB_CHAT); add(TB_SEND); add(TB_START); add(TB_BACK);
                 break;
             case ST_SLIDE:
                 add(TB_SHOOT); add(TB_BACK);

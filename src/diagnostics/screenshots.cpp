@@ -56,6 +56,56 @@ void Game::makeScenarios()
     screenshot("shot_settings.bmp");
     SDL_RenderPresent(ren);
 
+    // 0c — сетевое меню: имя и шесть героев
+    resetWorld(0);
+    state = ST_MULTIPLAYER;
+    netMode = NET_OFF;
+    playerName = "КОЛЯН";
+    avatarIndex = 2;
+    mpFocus = 1;
+    netStatus.clear();
+    render();
+    screenshot("shot_multiplayer.bmp");
+    SDL_RenderPresent(ren);
+
+    // 0d — лобби: список игроков, герои и чат
+    resetWorld(0);
+    state = ST_LOBBY;
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    netGame = false;
+    avatarIndex = 0;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    {
+        NetPlayer a;
+        a.id = 1; a.name = "КОЛЯН"; a.avatar = 0;
+        a.host = true; a.local = true;
+        netPlayers.push_back(a);
+        NetPlayer b;
+        b.id = 2; b.name = "ЛЁХА"; b.avatar = 1;
+        netPlayers.push_back(b);
+        NetPlayer c;
+        c.id = 3; c.name = "ТОЛЯН"; c.avatar = 2;
+        netPlayers.push_back(c);
+    }
+    mpRefreshRemotes();
+    mpAddChat("СИСТЕМА", "ЛОББИ СОЗДАНО");
+    mpAddChat("ЛЁХА", "ПРИВЕТ! ГОТОВ К ЗАБЕГУ?");
+    mpAddChat("КОЛЯН", "ДА, СОБИРАЕМ КУБКИ И К ДВЕРИ");
+    netStatus = "ЛОББИ ГОТОВО. ЖДЁМ ИГРОКОВ";
+    render();
+    screenshot("shot_lobby.bmp");
+    SDL_RenderPresent(ren);
+    netMode = NET_OFF;
+    netLocalId = netHostId = 0;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    netStatus.clear();
+
     // 1 — самое начало
     resetWorld(0);
     state = ST_PLAY;

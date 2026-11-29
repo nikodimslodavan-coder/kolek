@@ -14,6 +14,10 @@ set(KOLEK_SOURCES
     src/game/monsters.cpp
     src/game/effects.cpp
     src/game/progression.cpp
+    src/net/netgame.cpp
+    src/net/netui.cpp
+    src/net/net_stub.cpp
+    src/net/net_android.cpp
     src/input/controls.cpp
     src/input/bindings.cpp
     src/input/input_mapper.cpp
