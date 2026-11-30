@@ -1168,7 +1168,10 @@ void Game::runSmoke()
     bool bossPellets = false, jeepSlide = false, firstSlideDismissed = false;
     bool sawmillLoaded = false, sawmillSize = false, sawmillCups = false;
     bool sawmillDoor = false, sawmillSpawn = false, sawmillWin = false;
-    int sawmillMonsters = 0;
+    bool sawmillTwoFloors = false, grenadierStill = false;
+    bool grenadierThrows = false;
+    int sawmillMonsters = 0, sawmillSpiders = 0, sawmillGrenadiers = 0;
+    int sawmillLadders = 0;
     float sawmillSpawnX = 0, sawmillSpawnY = 0;
     int bossIdx2 = -1;
     for (size_t i = 0; i < monsters.size(); ++i)
@@ -1206,13 +1209,13 @@ void Game::runSmoke()
                          levelIndex == 4);
         if (sawmillLoaded) {
             sawmillSize = (lvl.w == 100 && lvl.h == 22);
-            // Кубки читаются сверху вниз: (79,8), (44,10), (14,14).
+            // Кубки читаются сверху вниз: (63,6), (25,7), (44,13).
             sawmillCups = (static_cast<int>(cups.size()) == 3 &&
-                           cups[0].tx == 79 && cups[0].ty == 8 &&
-                           cups[1].tx == 44 && cups[1].ty == 10 &&
-                           cups[2].tx == 14 && cups[2].ty == 14);
+                           cups[0].tx == 63 && cups[0].ty == 6 &&
+                           cups[1].tx == 25 && cups[1].ty == 7 &&
+                           cups[2].tx == 44 && cups[2].ty == 13);
             sawmillDoor = (std::fabs(door.x - 96 * TILE) < 0.1f &&
-                           std::fabs(door.y - 18 * TILE) < 0.1f &&
+                           std::fabs(door.y - 9 * TILE) < 0.1f &&
                            std::fabs(door.w - 2 * TILE) < 0.1f &&
                            std::fabs(door.h - 2 * TILE) < 0.1f);
             sawmillSpawnX = player.x;
@@ -1221,6 +1224,47 @@ void Game::runSmoke()
                             std::fabs(player.y - (19 * TILE + TILE -
                                                   PLAYER_H)) < 0.1f);
             sawmillMonsters = static_cast<int>(monsters.size());
+
+            // На лесопилке два этажа, деревянные лестницы и ни одного паука.
+            sawmillTwoFloors = (lvl.at(50, 11) == '=' &&
+                                lvl.at(50, 20) == '=' &&
+                                lvl.at(18, 15) == 'L' &&
+                                lvl.at(81, 15) == 'L');
+            for (int ty = 0; ty < lvl.h; ++ty)
+                for (int tx = 0; tx < lvl.w; ++tx)
+                    if (lvl.at(tx, ty) == 'L') ++sawmillLadders;
+            for (const Monster& m : monsters) {
+                if (m.type == 0) ++sawmillSpiders;
+                if (m.type == 5) ++sawmillGrenadiers;
+            }
+
+            // Метатель гранат стоит на месте, но бросает, когда Колян рядом.
+            int shooterIdx = -1;
+            for (size_t i = 0; i < monsters.size(); ++i) {
+                if (monsters[i].type != 5) continue;
+                if (shooterIdx < 0 ||
+                    monsters[i].b.y > monsters[shooterIdx].b.y)
+                    shooterIdx = static_cast<int>(i);
+            }
+            if (shooterIdx >= 0) {
+                Monster& gm = monsters[shooterIdx];
+                player.x = gm.b.x + 48.0f;
+                player.y = 20 * TILE - PLAYER_H;
+                player.vx = player.vy = 0;
+                player.grounded = true;
+                player.invuln = 5.0f;
+                for (int i = 0; i < 30; ++i) update(1.0f / 120.0f, Input{});
+                float gx = gm.b.x, gy = gm.b.y;
+                grenades.clear();
+                gm.throwCd = 0.0f;
+                player.invuln = 0.0f;
+                update(1.0f / 120.0f, Input{});
+                grenadierStill = (std::fabs(gm.b.x - gx) < 0.01f &&
+                                  std::fabs(gm.b.y - gy) < 0.01f);
+                grenadierThrows = !grenades.empty();
+                grenades.clear();
+                player.invuln = 5.0f;
+            }
 
             // Собранные кубки открывают дверь в конце цеха — это финал игры.
             for (CupItem& c : cups) {
@@ -1241,14 +1285,20 @@ void Game::runSmoke()
             bossMath ? 1 : 0, bossPellets ? 1 : 0, jeepSlide ? 1 : 0,
             state, kills);
     SDL_Log("sawmill: loaded=%d size=%dx%d cups=%d door=%.0fx%.0f at %.0f,%.0f "
-            "spawn=%.0f,%.0f monsters=%d ok=%d",
+            "spawn=%.0f,%.0f monsters=%d spiders=%d grenadiers=%d floors=%d "
+            "ladders=%d ok=%d",
             sawmillLoaded ? 1 : 0, lvl.w, lvl.h,
             static_cast<int>(cups.size()), door.w, door.h, door.x, door.y,
-            sawmillSpawnX, sawmillSpawnY, sawmillMonsters,
+            sawmillSpawnX, sawmillSpawnY, sawmillMonsters, sawmillSpiders,
+            sawmillGrenadiers, sawmillTwoFloors ? 1 : 0, sawmillLadders,
             (sawmillLoaded && sawmillSize && sawmillCups && sawmillDoor &&
-             sawmillSpawn && sawmillMonsters == 8 && sawmillWin)
+             sawmillSpawn && sawmillMonsters == 10 && sawmillSpiders == 0 &&
+             sawmillGrenadiers == 3 && sawmillTwoFloors && sawmillLadders == 20)
                 ? 1
                 : 0);
+    SDL_Log("grenadier: still=%d throws=%d ok=%d",
+            grenadierStill ? 1 : 0, grenadierThrows ? 1 : 0,
+            (grenadierStill && grenadierThrows) ? 1 : 0);
     SDL_Log("sawmilldoor: win=%d state=%d ok=%d",
             sawmillWin ? 1 : 0, state, sawmillWin ? 1 : 0);
 
@@ -1520,7 +1570,10 @@ void Game::runSmoke()
               grenadeThrown && grenadeKill &&
               bossContact && bossMath && bossPellets && jeepSlide &&
               sawmillLoaded && sawmillSize && sawmillCups && sawmillDoor &&
-              sawmillSpawn && sawmillMonsters == 8 && sawmillWin &&
+              sawmillSpawn && sawmillMonsters == 10 && sawmillSpiders == 0 &&
+              sawmillGrenadiers == 3 && sawmillTwoFloors &&
+              sawmillLadders == 20 && grenadierStill && grenadierThrows &&
+              sawmillWin &&
               menuOk && devSecretOk;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

@@ -416,7 +416,7 @@ void Game::makeScenarios()
     }
     cupsGot = static_cast<int>(cups.size());
     player.x = 93 * 16.0f + 3.0f;
-    player.y = 20 * 16.0f - PLAYER_H;
+    player.y = 11 * 16.0f - PLAYER_H;
     player.facing = 1;
     player.vx = player.vy = 0;
     player.grounded = true;
