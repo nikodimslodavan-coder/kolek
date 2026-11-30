@@ -243,9 +243,10 @@ public final class NearbyBridge {
         runOnUi(() -> {
             if (client == null) return;
             connecting.add(endpointId);
-            // requestConnection: вторым аргументом уходит имя нашего
-            // устройства, которое увидит хост в onConnectionInitiated.
-            client.requestConnection(endpointId, localName, lifecycleCallback)
+            // requestConnection(name, endpointId, ...): первым аргументом
+            // уходит имя нашего устройства, которое увидит хост в
+            // onConnectionInitiated, вторым — id найденного хоста.
+            client.requestConnection(localName, endpointId, lifecycleCallback)
                     .addOnFailureListener(error -> {
                         Log.w(TAG, "requestConnection failed", error);
                         connecting.remove(endpointId);
