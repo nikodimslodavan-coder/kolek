@@ -1,5 +1,6 @@
 package com.kolek.diamond;
 
+import android.os.Bundle;
 import android.view.KeyEvent;
 
 import org.libsdl.app.SDLActivity;
@@ -10,6 +11,24 @@ import org.libsdl.app.SDLActivity;
  * экранную кнопку «МЕНЮ».
  */
 public class KolekActivity extends SDLActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // Nearby Connections создаётся сразу: сеть доступна только на Android,
+        // а мост хранит application context на всё время жизни процесса.
+        NearbyBridge.init(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        if (requestCode == NearbyBridge.PERMISSION_REQUEST) {
+            NearbyBridge.onRequestPermissionsResult(requestCode, permissions, grantResults);
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
     @Override
     public void onBackPressed() {
         if (isFinishing()) {

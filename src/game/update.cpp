@@ -21,9 +21,15 @@ void Game::update(float dt, const Input& in)
             if (in.menuUp || in.menuDown || in.menuLeft || in.menuRight)
                 exitAccepted = !exitAccepted;
             if (in.confirm) {
+                ExitAction action = exitAction;
                 if (exitAccepted) {
-                    if (exitAction == EXIT_GAME) {
+                    if (action == EXIT_GAME) {
                         quitRequested = true;
+                    } else if (netMode != NET_OFF) {
+                        // Из кооператива выходим сразу и закрываем лобби,
+                        // иначе клиенты остались бы с мёртвым хостом.
+                        mpLeaveLobby(true);
+                        titleBlink = 0;
                     } else {
                         state = ST_TITLE;
                         menuIndex = 0;
@@ -38,6 +44,10 @@ void Game::update(float dt, const Input& in)
         prevSpacePressed = in.spacePressed;
         return;
     }
+
+    // Сеть и лобби живут вне игрового цикла: события Nearby Connections
+    // приходят асинхронно и должны обрабатываться в любом состоянии.
+    updateNetwork(dt);
 
     // Нажатие прыжка считаем один раз за реальное нажатие: главный цикл
     // переиспользует один Input для нескольких подшагов физики.
@@ -58,9 +68,9 @@ void Game::update(float dt, const Input& in)
             return;
         }
         if (in.menuUp)
-            menuIndex = (menuIndex + 2) % 3;
+            menuIndex = (menuIndex + 3) % 4;
         if (in.menuDown)
-            menuIndex = (menuIndex + 1) % 3;
+            menuIndex = (menuIndex + 1) % 4;
         if (in.confirm) {
             if (menuIndex == 0) {
                 startGame();
@@ -72,6 +82,11 @@ void Game::update(float dt, const Input& in)
                 settingsIndex = 0;
                 settingsSlot = 0;
                 bindTarget = -1;
+            } else if (menuIndex == 2) {
+                state = ST_MULTIPLAYER;
+                mpFocus = 0;
+                netStatus.clear();
+                mpEndTextEdit();
             } else {
                 requestExit(EXIT_GAME);
             }
@@ -102,6 +117,101 @@ void Game::update(float dt, const Input& in)
                 state = ST_TITLE;
                 menuIndex = 1;
             }
+        }
+        return;
+    }
+    if (state == ST_MULTIPLAYER) {
+        // Пока открыта клавиатура, ввод уходит в редактирование имени.
+        // Нажатие любой другой кнопки завершает ввод, чтобы на телефоне
+        // не приходилось искать «Готово» на клавиатуре.
+        if (textEdit == 1) {
+            bool otherButton = false;
+            for (int b = 0; b < TB_COUNT; ++b) {
+                if (b != TB_NAME && touch.pressed[b]) {
+                    otherButton = true;
+                    break;
+                }
+            }
+            if (!otherButton) return;
+            if (playerName.empty()) playerName = "КОЛЯН";
+            mpEndTextEdit();
+            netStatus.clear();
+        }
+
+        if (touch.pressed[TB_NAME]) {
+            mpBeginNameEdit();
+            return;
+        }
+        for (int i = 0; i < AVATAR_COUNT; ++i) {
+            if (touch.pressed[TB_AV0 + i]) {
+                avatarIndex = i;
+                return;
+            }
+        }
+        if (touch.pressed[TB_HOST]) {
+            mpBeginHost();
+            return;
+        }
+        if (touch.pressed[TB_JOIN]) {
+            mpBeginJoin();
+            return;
+        }
+
+        if (in.back) {
+            if (netMode != NET_OFF) {
+                netStop();
+                netMode = NET_OFF;
+                netLocalId = netHostId = 0;
+                netGame = false;
+                netConnecting = false;
+                netPendingAction = 0;
+                netHostEndpoint.clear();
+                netPlayers.clear();
+                netRemotes.clear();
+                netChat.clear();
+                chatInput.clear();
+            }
+            state = ST_TITLE;
+            menuIndex = 2;
+            netStatus.clear();
+            mpEndTextEdit();
+            return;
+        }
+        if (in.menuUp) mpFocus = (mpFocus + 2) % 3;
+        if (in.menuDown) mpFocus = (mpFocus + 1) % 3;
+        if (in.menuLeft)
+            avatarIndex = (avatarIndex + AVATAR_COUNT - 1) % AVATAR_COUNT;
+        if (in.menuRight)
+            avatarIndex = (avatarIndex + 1) % AVATAR_COUNT;
+        if (in.confirm) {
+            if (mpFocus == 0) mpBeginNameEdit();
+            else if (mpFocus == 1) mpBeginHost();
+            else mpBeginJoin();
+        }
+        return;
+    }
+    if (state == ST_LOBBY) {
+        // Пока открыта клавиатура чата, ввод обрабатывает главный цикл,
+        // но экранная кнопка отправки должна работать и в этот момент.
+        if (textEdit == 2) {
+            if (touch.pressed[TB_SEND]) mpSendChat();
+            return;
+        }
+
+        if (in.back) {
+            // Из лобби возвращаемся в сетевое меню, а не в главное:
+            // так проще создать лобби заново или найти другое.
+            mpLeaveLobby(false);
+            return;
+        }
+        if (touch.pressed[TB_CHAT] || touch.pressed[TB_SEND] || in.confirm) {
+            mpBeginChatEdit();
+            return;
+        }
+        if (netMode == NET_HOST &&
+            (touch.pressed[TB_START] || in.restart)) {
+            mpStartGame();
+            return;
         }
         return;
     }
@@ -151,7 +261,16 @@ void Game::update(float dt, const Input& in)
             requestExit(EXIT_LEVEL);
             return;
         }
-        if (in.restart) startGame();
+        if (in.restart) {
+            if (netMode != NET_OFF) {
+                // Кооперативный забег завершается: лобби закрывается,
+                // чтобы все вернулись в меню и собрались заново.
+                mpLeaveLobby(true);
+                menuIndex = 0;
+            } else {
+                startGame();
+            }
+        }
         return;
     }
     if (state == ST_DYING) {
@@ -169,7 +288,13 @@ void Game::update(float dt, const Input& in)
     if (DEV_SECRET_LEVELS && in.secretDoor)
         toggleSecretDoor();
     if (in.restart) {
-        startGame();
+        // В кооперативе локальный перезапуск сломал бы общий забег.
+        if (netMode != NET_OFF) {
+            mpLeaveLobby(true);
+            menuIndex = 0;
+        } else {
+            startGame();
+        }
         return;
     }
 

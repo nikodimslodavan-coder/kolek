@@ -1,0 +1,844 @@
+#include "game/game.h"
+#include "net/net.h"
+#include "net/net_protocol.h"
+#include "core/math.h"
+#include "data/levels.h"
+#include "rendering/font.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace kolek {
+
+using namespace netproto;
+
+namespace {
+
+std::string fixed1(float value)
+{
+    return std::to_string(static_cast<int>(std::lround(value * 10.0f)));
+}
+
+std::string systemSender()
+{
+    return "СИСТЕМА";
+}
+
+} // namespace
+
+Game::Palette Game::avatarPalette(int avatar) const
+{
+    switch ((avatar % AVATAR_COUNT + AVATAR_COUNT) % AVATAR_COUNT) {
+        case 1:
+            return Palette{
+                SDL_Color{158, 54, 50, 255}, SDL_Color{112, 34, 36, 255},
+                SDL_Color{58, 54, 72, 255},  SDL_Color{32, 26, 28, 255},
+                SDL_Color{238, 190, 150, 255}, SDL_Color{28, 22, 22, 255},
+                SDL_Color{226, 196, 96, 255}, SDL_Color{24, 18, 24, 255}
+            };
+        case 2:
+            return Palette{
+                SDL_Color{54, 112, 68, 255}, SDL_Color{34, 78, 48, 255},
+                SDL_Color{44, 44, 52, 255},  SDL_Color{30, 26, 28, 255},
+                SDL_Color{224, 172, 132, 255}, SDL_Color{82, 48, 28, 255},
+                SDL_Color{210, 210, 190, 255}, SDL_Color{20, 18, 20, 255}
+            };
+        case 3:
+            return Palette{
+                SDL_Color{212, 172, 62, 255}, SDL_Color{162, 126, 42, 255},
+                SDL_Color{52, 58, 70, 255},  SDL_Color{30, 30, 34, 255},
+                SDL_Color{240, 200, 160, 255}, SDL_Color{122, 62, 32, 255},
+                SDL_Color{92, 152, 192, 255}, SDL_Color{20, 18, 20, 255}
+            };
+        case 4:
+            return Palette{
+                SDL_Color{112, 72, 152, 255}, SDL_Color{78, 48, 112, 255},
+                SDL_Color{40, 36, 52, 255},  SDL_Color{28, 24, 30, 255},
+                SDL_Color{200, 148, 110, 255}, SDL_Color{24, 20, 20, 255},
+                SDL_Color{232, 152, 92, 255}, SDL_Color{20, 16, 18, 255}
+            };
+        case 5:
+            return Palette{
+                SDL_Color{220, 216, 206, 255}, SDL_Color{168, 164, 156, 255},
+                SDL_Color{60, 58, 64, 255},  SDL_Color{30, 28, 32, 255},
+                SDL_Color{238, 190, 150, 255}, SDL_Color{176, 170, 154, 255},
+                SDL_Color{190, 52, 62, 255}, SDL_Color{24, 20, 24, 255}
+            };
+        default:
+            return Palette{
+                SDL_Color{52, 84, 148, 255}, SDL_Color{36, 58, 108, 255},
+                SDL_Color{44, 40, 54, 255},  SDL_Color{32, 25, 27, 255},
+                SDL_Color{238, 190, 150, 255}, SDL_Color{70, 44, 32, 255},
+                SDL_Color{190, 58, 62, 255}, SDL_Color{24, 18, 24, 255}
+            };
+    }
+}
+
+void Game::netSendHost(const std::string& msg)
+{
+    if (netMode == NET_CLIENT && !netHostEndpoint.empty())
+        netSend(netHostEndpoint, msg);
+}
+
+void Game::netBroadcast(const std::string& msg)
+{
+    if (netMode == NET_HOST) netSendAll(msg);
+}
+
+NetPlayer* Game::mpPlayerByEndpoint(const std::string& endpoint)
+{
+    for (NetPlayer& p : netPlayers)
+        if (!p.endpoint.empty() && p.endpoint == endpoint) return &p;
+    return nullptr;
+}
+
+NetPlayer* Game::mpPlayerById(int id)
+{
+    for (NetPlayer& p : netPlayers)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
+void Game::mpAddChat(const std::string& sender, const std::string& text)
+{
+    if (text.empty()) return;
+    ChatLine line;
+    line.sender = sender.empty() ? systemSender() : sender;
+    line.text = text;
+    line.age = 0;
+    netChat.push_back(line);
+    if (netChat.size() > 60)
+        netChat.erase(netChat.begin(), netChat.begin() + 30);
+}
+
+void Game::mpBeginHost()
+{
+    if (!netSupported()) {
+        netStatus = "СЕТЬ ДОСТУПНА ТОЛЬКО НА ANDROID";
+        return;
+    }
+    if (!netHasPermissions()) {
+        netRequestPermissions();
+        netPendingAction = 1;
+        netStatus = "РАЗРЕШИТЕ ПОИСК УСТРОЙСТВ РЯДОМ";
+        return;
+    }
+    if (netMode != NET_OFF) return;
+
+    netPendingAction = 0;
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    netGame = false;
+    netConnecting = false;
+    netHostEndpoint.clear();
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    NetPlayer me;
+    me.id = 1;
+    me.name = playerName;
+    me.avatar = avatarIndex;
+    me.host = true;
+    me.local = true;
+    netPlayers.push_back(me);
+    netStatus = "СОЗДАЁМ ЛОББИ...";
+    mpAddChat(systemSender(), "ЛОББИ СОЗДАЁТСЯ");
+    state = ST_LOBBY;
+    netStartHost(playerName);
+}
+
+void Game::mpBeginJoin()
+{
+    if (!netSupported()) {
+        netStatus = "СЕТЬ ДОСТУПНА ТОЛЬКО НА ANDROID";
+        return;
+    }
+    if (!netHasPermissions()) {
+        netRequestPermissions();
+        netPendingAction = 2;
+        netStatus = "РАЗРЕШИТЕ ПОИСК УСТРОЙСТВ РЯДОМ";
+        return;
+    }
+    if (netMode == NET_CLIENT && !netHostEndpoint.empty()) return;
+    if (netMode == NET_HOST) return;
+
+    netPendingAction = 0;
+    netMode = NET_CLIENT;
+    netLocalId = 0;
+    netHostId = 0;
+    netGame = false;
+    netConnecting = false;
+    netHostEndpoint.clear();
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    netStatus = "ИЩЕМ ЛОББИ...";
+    netStartDiscovery();
+}
+
+void Game::mpLeaveLobby(bool toTitle)
+{
+    if (netMode == NET_HOST)
+        netBroadcast("BYE");
+    netStop();
+    netMode = NET_OFF;
+    netLocalId = 0;
+    netHostId = 0;
+    netGame = false;
+    netConnecting = false;
+    netPendingAction = 0;
+    netHostEndpoint.clear();
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    chatInput.clear();
+    mpEndTextEdit();
+    netStatus.clear();
+    if (toTitle) {
+        state = ST_TITLE;
+        menuIndex = 0;
+    } else {
+        state = ST_MULTIPLAYER;
+    }
+}
+
+void Game::mpCancelToMenu()
+{
+    netStop();
+    netMode = NET_OFF;
+    netLocalId = 0;
+    netHostId = 0;
+    netGame = false;
+    netConnecting = false;
+    netPendingAction = 0;
+    netHostEndpoint.clear();
+    netPlayers.clear();
+    netRemotes.clear();
+    chatInput.clear();
+    mpEndTextEdit();
+    state = ST_MULTIPLAYER;
+}
+
+void Game::mpBroadcastLobby()
+{
+    if (netMode != NET_HOST) return;
+    // Все игроки помещаются в одно поле через ';' — '|' остаётся
+    // разделителем команд протокола.
+    std::string list;
+    for (const NetPlayer& p : netPlayers) {
+        if (!list.empty()) list += ";";
+        list += std::to_string(p.id);
+        list += ",";
+        list += escape(p.name);
+        list += ",";
+        list += std::to_string(p.avatar);
+        list += ",";
+        list += p.host ? "1" : "0";
+    }
+    netBroadcast("LOBBY|" + list);
+}
+
+void Game::mpApplyLobby(const std::string& field)
+{
+    std::vector<NetPlayer> players;
+    for (const std::string& item : split(field, ';')) {
+        if (item.empty()) continue;
+        std::vector<std::string> parts = split(item, ',');
+        if (parts.size() < 4) continue;
+        NetPlayer p;
+        p.id = toInt(parts[0]);
+        p.name = unescape(parts[1]);
+        p.avatar = toInt(parts[2]) % AVATAR_COUNT;
+        p.host = toInt(parts[3]) != 0;
+        p.local = (p.id == netLocalId);
+        if (p.host) netHostId = p.id;
+        players.push_back(p);
+    }
+    netPlayers.swap(players);
+    mpRefreshRemotes();
+}
+
+void Game::mpRefreshRemotes()
+{
+    std::vector<RemotePlayer> next;
+    int slot = 0;
+    for (const NetPlayer& p : netPlayers) {
+        if (p.local) continue;
+        RemotePlayer rp;
+        bool found = false;
+        for (const RemotePlayer& old : netRemotes) {
+            if (old.id == p.id) {
+                rp = old;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            rp.id = p.id;
+            rp.body.w = 10;
+            rp.body.h = PLAYER_H;
+            rp.body.x = lvl.spawnPX + 14.0f + slot * 13.0f;
+            rp.body.y = lvl.spawnPY;
+            rp.body.facing = 1;
+            rp.targetX = rp.body.x;
+            rp.targetY = rp.body.y;
+        }
+        rp.name = p.name;
+        rp.avatar = p.avatar;
+        next.push_back(rp);
+        ++slot;
+    }
+    netRemotes.swap(next);
+}
+
+void Game::mpSpawnRemotes()
+{
+    netRemotes.clear();
+    int slot = 0;
+    for (const NetPlayer& p : netPlayers) {
+        if (p.local) continue;
+        RemotePlayer rp;
+        rp.id = p.id;
+        rp.name = p.name;
+        rp.avatar = p.avatar;
+        rp.body.w = 10;
+        rp.body.h = PLAYER_H;
+        rp.body.x = lvl.spawnPX + 14.0f + slot * 13.0f;
+        rp.body.y = lvl.spawnPY;
+        rp.body.facing = 1;
+        rp.body.airJumps = 1;
+        rp.targetX = rp.body.x;
+        rp.targetY = rp.body.y;
+        netRemotes.push_back(rp);
+        ++slot;
+    }
+}
+
+void Game::mpStartCoop(uint32_t seed, int level)
+{
+    netSeed = seed;
+    rngState = seed;
+    levelIndex = std::max(0, std::min(level, LEVEL_COUNT - 1));
+    kills = 0;
+    score = 0;
+    lives = START_LIVES;
+    deathTimer = 0;
+    resetWorld(levelIndex);
+    mpSpawnRemotes();
+    state = ST_PLAY;
+    jumpEdge = false;
+    prevSpacePressed = false;
+    mpAddChat(systemSender(), "ИГРА НАЧАЛАСЬ");
+}
+
+void Game::mpStartGame()
+{
+    if (netMode != NET_HOST || netGame) return;
+    uint32_t seed = SDL_GetTicks() ^ (rngState * 2246822519u);
+    netGame = true;
+    netStatus.clear();
+    netStopAdvertising();
+    netBroadcast("START|0|" + std::to_string(seed));
+    mpStartCoop(seed, 0);
+}
+
+void Game::mpSendChat()
+{
+    std::string text = chatInput;
+    if (text.empty()) {
+        mpEndTextEdit();
+        return;
+    }
+    mpAddChat(playerName, text);
+    if (netMode == NET_HOST) {
+        netBroadcast("CHAT|" + std::to_string(netLocalId) + "|" + escape(text));
+    } else if (netMode == NET_CLIENT) {
+        netSendHost("CHAT|" + escape(text));
+    }
+    chatInput.clear();
+    mpEndTextEdit();
+}
+
+void Game::mpSendPosition()
+{
+    if (netMode == NET_OFF) return;
+    std::string body =
+        std::to_string(levelIndex) + "|" +
+        fixed1(player.x) + "|" + fixed1(player.y) + "|" +
+        std::to_string(player.facing) + "|" +
+        std::to_string(player.lookY) + "|" +
+        (player.grounded ? "1" : "0") + "|" +
+        (player.climbing ? "1" : "0") + "|" +
+        std::to_string(static_cast<int>(player.anim));
+    if (netMode == NET_HOST)
+        netBroadcast("POS|" + std::to_string(netLocalId) + "|" + body);
+    else
+        netSendHost("POS|" + body);
+}
+
+void Game::mpSendShot()
+{
+    if (netMode == NET_OFF) return;
+    if (netMode == NET_HOST)
+        netBroadcast("SHOT|" + std::to_string(netLocalId));
+    else
+        netSendHost("SHOT");
+}
+
+void Game::mpSendCup(int index)
+{
+    if (netMode == NET_OFF) return;
+    std::string msg = "CUP|" + std::to_string(levelIndex) + "|" +
+                      std::to_string(index);
+    if (netMode == NET_HOST) netBroadcast(msg);
+    else netSendHost(msg);
+}
+
+void Game::mpTakeRemoteCup(int index)
+{
+    if (index < 0 || index >= static_cast<int>(cups.size())) return;
+    if (cups[index].taken) return;
+    takeCup(index, false);
+}
+
+void Game::mpPlayerDisconnected(const std::string& endpoint)
+{
+    NetPlayer* p = mpPlayerByEndpoint(endpoint);
+    if (!p) return;
+    std::string name = p->name;
+    int id = p->id;
+    netPlayers.erase(std::remove_if(netPlayers.begin(), netPlayers.end(),
+                                    [&](const NetPlayer& q) { return q.id == id; }),
+                     netPlayers.end());
+    mpRefreshRemotes();
+    mpAddChat(systemSender(), name + " ВЫШЕЛ");
+    if (netMode == NET_HOST) {
+        mpBroadcastLobby();
+        if (netGame) netBroadcast("LEFT|" + std::to_string(id));
+    }
+}
+
+void Game::mpBeginNameEdit()
+{
+    if (state != ST_MULTIPLAYER) return;
+    textEdit = 1;
+    mpFocus = 0;
+    netStatus = "ВВЕДИТЕ ИМЯ";
+    SDL_StartTextInput();
+}
+
+void Game::mpBeginChatEdit()
+{
+    if (state != ST_LOBBY) return;
+    textEdit = 2;
+    chatInput.clear();
+    netStatus = "ВВЕДИТЕ СООБЩЕНИЕ";
+    SDL_StartTextInput();
+}
+
+void Game::mpEndTextEdit()
+{
+    if (textEdit) {
+        textEdit = 0;
+        SDL_StopTextInput();
+    }
+}
+
+void Game::mpAppendText(const char* text)
+{
+    if (!text || !textEdit) return;
+    std::string input(text);
+    std::string& target = (textEdit == 1) ? playerName : chatInput;
+    int limit = (textEdit == 1) ? 12 : 80;
+
+    size_t i = 0;
+    while (i < input.size()) {
+        size_t start = i;
+        uint32_t cp = pixfont::nextCodepoint(input, i);
+        if (cp < 32 || cp == 127) continue;
+        if (pixfont::utf8Length(target) >= limit) break;
+        uint32_t norm = pixfont::normalize(cp);
+        if (!pixfont::findGlyph(norm)) continue;
+        target.append(input, start, i - start);
+    }
+}
+
+bool Game::mpTextKey(SDL_Scancode sc)
+{
+    if (!textEdit) return false;
+    if (sc == SDL_SCANCODE_BACKSPACE) {
+        std::string& target = (textEdit == 1) ? playerName : chatInput;
+        if (!target.empty()) {
+            size_t i = target.size() - 1;
+            while (i > 0 && (static_cast<unsigned char>(target[i]) & 0xC0) == 0x80)
+                --i;
+            target.erase(i);
+        }
+        return true;
+    }
+    if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+        if (textEdit == 2) {
+            mpSendChat();
+        } else {
+            if (playerName.empty()) playerName = "КОЛЯН";
+            mpEndTextEdit();
+            netStatus.clear();
+        }
+        return true;
+    }
+    if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_AC_BACK) {
+        if (textEdit == 2) chatInput.clear();
+        mpEndTextEdit();
+        netStatus.clear();
+        return true;
+    }
+    // Пока открыта клавиатура, остальные клавиши не должны управлять меню.
+    return true;
+}
+
+void Game::updateNetwork(float dt)
+{
+    if (dt < 0) dt = 0;
+    for (ChatLine& line : netChat) line.age += dt;
+    for (RemotePlayer& rp : netRemotes) {
+        float k = clampf(dt * 13.0f, 0.0f, 1.0f);
+        float dx = rp.targetX - rp.body.x;
+        float dy = rp.targetY - rp.body.y;
+        float prevX = rp.body.x;
+        if (std::fabs(dx) > 400.0f || std::fabs(dy) > 400.0f) {
+            rp.body.x = rp.targetX;
+            rp.body.y = rp.targetY;
+        } else {
+            rp.body.x += dx * k;
+            rp.body.y += dy * k;
+        }
+        // Скорость нужна анимации шага: drawGuy смотрит на b.vx.
+        if (dt > 0.0001f)
+            rp.body.vx = clampf((rp.body.x - prevX) / dt,
+                                -RUN_SPEED * 2.0f, RUN_SPEED * 2.0f);
+        if (rp.muzzle > 0) rp.muzzle = std::max(0.0f, rp.muzzle - dt);
+    }
+
+    if (!netSupported()) return;
+
+    std::vector<NetEvent> events = netPoll();
+    for (const NetEvent& ev : events) handleNetEvent(ev);
+
+    netSendTimer -= dt;
+    if (netGame && netSendTimer <= 0.0f) {
+        netSendTimer = 0.08f;
+        mpSendPosition();
+    }
+}
+
+void Game::handleNetEvent(const NetEvent& ev)
+{
+    // Разрешения запрашиваются ещё до создания лобби, когда netMode == NET_OFF,
+    // поэтому эти события обрабатываем до общей проверки.
+    if (ev.type == NET_EV_PERMISSIONS_GRANTED) {
+        int action = netPendingAction;
+        netPendingAction = 0;
+        if (action != 0 && state == ST_MULTIPLAYER) {
+            if (action == 1) mpBeginHost();
+            else mpBeginJoin();
+        }
+        return;
+    }
+    if (ev.type == NET_EV_ERROR && netMode == NET_OFF) {
+        netPendingAction = 0;
+        if (state == ST_MULTIPLAYER)
+            netStatus = ev.data.empty() ? "ОШИБКА СЕТИ" : ev.data;
+        return;
+    }
+
+    // События, пришедшие после закрытия лобби, уже никого не касаются.
+    if (netMode == NET_OFF) return;
+
+    switch (ev.type) {
+        case NET_EV_HOST_STARTED:
+            if (netMode == NET_HOST) {
+                netStatus = "ЛОББИ ГОТОВО. ЖДЁМ ИГРОКОВ";
+                mpAddChat(systemSender(), "ЛОББИ СОЗДАНО");
+            }
+            return;
+        case NET_EV_DISCOVERY_STARTED:
+            if (netMode == NET_CLIENT)
+                netStatus = "ИЩЕМ ЛОББИ...";
+            return;
+        case NET_EV_FOUND:
+            if (netMode == NET_CLIENT && netHostEndpoint.empty() && !netConnecting) {
+                netConnecting = true;
+                netStatus = "НАЙДЕНО ЛОББИ, ПОДКЛЮЧАЕМСЯ...";
+                netConnect(ev.endpoint);
+            }
+            return;
+        case NET_EV_LOST:
+            if (netMode == NET_CLIENT && !netConnecting &&
+                netHostEndpoint.empty())
+                netStatus = "ИЩЕМ ЛОББИ...";
+            return;
+        case NET_EV_CONNECTED:
+            if (netMode == NET_HOST) {
+                netStatus = "ИГРОК ПОДКЛЮЧАЕТСЯ...";
+            } else if (netMode == NET_CLIENT) {
+                if (!netHostEndpoint.empty() &&
+                    netHostEndpoint != ev.endpoint) return;
+                netConnecting = false;
+                netHostEndpoint = ev.endpoint;
+                netStopDiscovery();
+                netStatus = "ПОДКЛЮЧЕНО. ЖДЁМ ЛОББИ...";
+                netSendHost("HELLO|" + escape(playerName) + "|" +
+                            std::to_string(avatarIndex));
+            }
+            return;
+        case NET_EV_DISCONNECTED:
+            if (netMode == NET_CLIENT) {
+                if (!netHostEndpoint.empty() &&
+                    ev.endpoint == netHostEndpoint) {
+                    mpCancelToMenu();
+                    netStatus = "ХОСТ ОТКЛЮЧИЛСЯ";
+                } else if (netHostEndpoint.empty()) {
+                    // Подключение не удалось: снова ищем лобби.
+                    netConnecting = false;
+                    netStatus = "ИЩЕМ ЛОББИ...";
+                    if (state == ST_MULTIPLAYER) netStartDiscovery();
+                }
+            } else if (netMode == NET_HOST) {
+                mpPlayerDisconnected(ev.endpoint);
+            }
+            return;
+        case NET_EV_ERROR:
+            if (netGame) {
+                mpAddChat(systemSender(), ev.data.empty() ? "ОШИБКА СЕТИ" : ev.data);
+            } else {
+                netStop();
+                netMode = NET_OFF;
+                netLocalId = 0;
+                netHostId = 0;
+                netConnecting = false;
+                netHostEndpoint.clear();
+                netPlayers.clear();
+                netRemotes.clear();
+                netStatus = ev.data.empty() ? "ОШИБКА СЕТИ" : ev.data;
+                state = ST_MULTIPLAYER;
+            }
+            return;
+        case NET_EV_PAYLOAD:
+            break;
+        default:
+            return;
+    }
+
+    std::vector<std::string> f = split(ev.data, '|');
+    if (f.empty()) return;
+    const std::string& kind = f[0];
+
+    auto applyPosition = [&](int id, size_t base) {
+        if (id == netLocalId) return;
+        if (f.size() < base + 8) return;
+        int level = toInt(f[base]);
+        if (level != levelIndex) return;
+        RemotePlayer* rp = nullptr;
+        for (RemotePlayer& r : netRemotes)
+            if (r.id == id) rp = &r;
+        if (!rp) return;
+        rp->targetX = toInt(f[base + 1]) / 10.0f;
+        rp->targetY = toInt(f[base + 2]) / 10.0f;
+        rp->body.facing = toInt(f[base + 3], 1) >= 0 ? 1 : -1;
+        rp->body.lookY = std::max(-1, std::min(1, toInt(f[base + 4])));
+        rp->body.grounded = toInt(f[base + 5]) != 0;
+        rp->body.climbing = toInt(f[base + 6]) != 0;
+        rp->body.anim = static_cast<float>(toInt(f[base + 7]));
+    };
+
+    if (kind == "HELLO" && netMode == NET_HOST) {
+        if (f.size() < 3) return;
+        // После старта новые игроки уже не успевают на уровень.
+        if (netGame) {
+            // Не рвём соединение сразу: клиент должен успеть получить BYE
+            // и вернуться в сетевое меню, а не просто потерять хост.
+            netSend(ev.endpoint, "BYE");
+            return;
+        }
+        std::string name = unescape(f[1]);
+        int avatar = toInt(f[2]) % AVATAR_COUNT;
+        if (name.empty()) name = "ИГРОК";
+        NetPlayer* existing = mpPlayerByEndpoint(ev.endpoint);
+        if (existing) {
+            existing->name = name;
+            existing->avatar = avatar;
+        } else {
+            if (static_cast<int>(netPlayers.size()) >= NET_MAX_PLAYERS) {
+                // FULL отправляем и оставляем соединение: клиент сам
+                // закроет его, получив сообщение.
+                netSend(ev.endpoint, "FULL");
+                return;
+            }
+            int id = 1;
+            while (mpPlayerById(id)) ++id;
+            NetPlayer p;
+            p.id = id;
+            p.name = name;
+            p.avatar = avatar;
+            p.host = false;
+            p.local = false;
+            p.endpoint = ev.endpoint;
+            netPlayers.push_back(p);
+            netSend(ev.endpoint, "WELCOME|" + std::to_string(id) + "|" +
+                                 std::to_string(netHostId));
+        }
+        mpRefreshRemotes();
+        mpBroadcastLobby();
+        mpAddChat(systemSender(), name + " ПОДКЛЮЧИЛСЯ");
+        netStatus = "ЛОББИ ГОТОВО. ЖДЁМ ИГРОКОВ";
+        return;
+    }
+
+    if (kind == "WELCOME" && netMode == NET_CLIENT) {
+        if (f.size() < 3) return;
+        netLocalId = toInt(f[1]);
+        netHostId = toInt(f[2], 1);
+        // LOBBY может прийти раньше WELCOME: пересчитываем, кто здесь
+        // локальный, чтобы не рисовать копию самого себя.
+        for (NetPlayer& p : netPlayers) p.local = (p.id == netLocalId);
+        mpRefreshRemotes();
+        return;
+    }
+
+    if (kind == "LOBBY" && netMode == NET_CLIENT) {
+        if (f.size() < 2) return;
+        mpApplyLobby(f[1]);
+        if (!netGame) {
+            state = ST_LOBBY;
+            netStatus = "ВЫ В ЛОББИ";
+        }
+        return;
+    }
+
+    if (kind == "CHAT") {
+        if (netMode == NET_HOST) {
+            // Клиент присылает CHAT|text, хост добавляет id отправителя.
+            if (f.size() < 2) return;
+            NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
+            if (!p) return;
+            std::string text = unescape(f[1]);
+            mpAddChat(p->name, text);
+            netBroadcast("CHAT|" + std::to_string(p->id) + "|" + escape(text));
+        } else {
+            if (f.size() < 3) return;
+            int senderId = toInt(f[1]);
+            if (senderId == netLocalId) return;
+            NetPlayer* p = mpPlayerById(senderId);
+            mpAddChat(p ? p->name : "ИГРОК", unescape(f[2]));
+        }
+        return;
+    }
+
+    if (kind == "START" && netMode == NET_CLIENT) {
+        if (f.size() < 3 || netGame) return;
+        int level = toInt(f[1]);
+        uint32_t seed = toU32(f[2]);
+        netGame = true;
+        mpStartCoop(seed, level);
+        return;
+    }
+
+    if (kind == "POS") {
+        if (netMode == NET_HOST) {
+            NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
+            if (!p) return;
+            applyPosition(p->id, 1);
+            std::string relay = "POS|" + std::to_string(p->id);
+            for (size_t i = 1; i < f.size(); ++i) {
+                relay += "|";
+                relay += f[i];
+            }
+            netBroadcast(relay);
+        } else {
+            if (f.size() < 2) return;
+            applyPosition(toInt(f[1]), 2);
+        }
+        return;
+    }
+
+    if (kind == "CUP") {
+        if (f.size() < 3) return;
+        int level = toInt(f[1]);
+        int index = toInt(f[2]);
+        if (level == levelIndex) mpTakeRemoteCup(index);
+        if (netMode == NET_HOST) netBroadcast(ev.data);
+        return;
+    }
+
+    if (kind == "DOOR" && netMode == NET_HOST) {
+        if (f.size() < 2) return;
+        int level = toInt(f[1]);
+        if (level != levelIndex || state != ST_PLAY) return;
+        if (cupsGot < static_cast<int>(cups.size())) return;
+        advanceLevel();
+        return;
+    }
+
+    if (kind == "ADVANCE" && netMode == NET_CLIENT) {
+        if (f.size() < 3) return;
+        int next = toInt(f[1]);
+        uint32_t seed = toU32(f[2]);
+        if (next < 0 || next >= LEVEL_COUNT) return;
+        if (next != levelIndex + 1) return;
+        if (state == ST_SLIDE || state == ST_WIN) return;
+        rngState = seed;
+        netSeed = seed;
+        beginSlides(next);
+        return;
+    }
+
+    if (kind == "WIN" && netMode == NET_CLIENT) {
+        state = ST_WIN;
+        winDelay = 0;
+        spawnConfetti();
+        return;
+    }
+
+    if (kind == "LEFT" && netMode == NET_CLIENT) {
+        if (f.size() < 2) return;
+        int id = toInt(f[1]);
+        NetPlayer* p = mpPlayerById(id);
+        std::string name = p ? p->name : "ИГРОК";
+        netPlayers.erase(std::remove_if(netPlayers.begin(), netPlayers.end(),
+                                        [&](const NetPlayer& q) { return q.id == id; }),
+                         netPlayers.end());
+        mpRefreshRemotes();
+        mpAddChat(systemSender(), name + " ВЫШЕЛ");
+        return;
+    }
+
+    if (kind == "SHOT") {
+        if (netMode == NET_HOST) {
+            NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
+            if (!p) return;
+            netBroadcast("SHOT|" + std::to_string(p->id));
+        } else {
+            if (f.size() < 2) return;
+            int id = toInt(f[1]);
+            for (RemotePlayer& rp : netRemotes)
+                if (rp.id == id) rp.muzzle = 0.10f;
+        }
+        return;
+    }
+
+    if (kind == "FULL" && netMode == NET_CLIENT) {
+        mpCancelToMenu();
+        netStatus = "ЛОББИ ЗАПОЛНЕНО";
+        return;
+    }
+
+    if (kind == "BYE" && netMode == NET_CLIENT) {
+        mpCancelToMenu();
+        netStatus = "ХОСТ ЗАКРЫЛ ЛОББИ";
+        return;
+    }
+}
+
+} // namespace kolek

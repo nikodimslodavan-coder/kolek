@@ -87,14 +87,22 @@ void Game::render()
     drawJewelry();
     drawMonsters();
 
-    const Palette pp{
-        SDL_Color{ 52, 84, 148, 255 }, SDL_Color{ 36, 58, 108, 255 },
-        SDL_Color{ 44, 40, 54, 255 },  SDL_Color{ 32, 25, 27, 255 },
-        SDL_Color{ 238, 190, 150, 255 }, SDL_Color{ 70, 44, 32, 255 },
-        SDL_Color{ 190, 58, 62, 255 }, SDL_Color{ 24, 18, 24, 255 }
-    };
+    // Другие игроки кооператива — до локального, чтобы Колян был сверху.
+    for (const RemotePlayer& rp : netRemotes) {
+        if (rp.body.x + rp.body.w < camX - 40.0f ||
+            rp.body.x > camX + VIEW_W + 40.0f) continue;
+        if (rp.body.y + rp.body.h < camY - 40.0f ||
+            rp.body.y > camY + VIEW_H + 40.0f) continue;
+        drawGuy(rp.body, avatarPalette(rp.avatar), rp.avatar, true, rp.muzzle);
+        if (!rp.name.empty()) {
+            int cx = sx(rp.body.x + rp.body.w * 0.5f);
+            int ty = sy(rp.body.y) - 10;
+            pixfont::drawTextCentered(ren, cx, ty, rp.name, 1,
+                                      SDL_Color{170, 216, 255, 240});
+        }
+    }
 
-    drawGuy(player, pp);
+    drawGuy(player, avatarPalette(avatarIndex), avatarIndex, false);
     if (state != ST_WIN) {
         drawBullets();
         drawGrenades();
@@ -107,6 +115,10 @@ void Game::render()
 
     if (state == ST_TITLE) {
         drawTitleScreen();
+    } else if (state == ST_MULTIPLAYER) {
+        drawMultiplayerScreen();
+    } else if (state == ST_LOBBY) {
+        drawLobbyScreen();
     } else if (state == ST_SETTINGS) {
         drawSettingsScreen();
     } else if (state == ST_SLIDE) {

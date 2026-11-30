@@ -6,12 +6,43 @@
 #include "core/input.h"
 #include "input/controls.h"
 #include "input/touch_controls.h"
+#include "net/net.h"
 #include <SDL.h>
 #include <cmath>
 #include <string>
 #include <vector>
 
 namespace kolek {
+
+enum NetMode {
+    NET_OFF = 0,
+    NET_HOST = 2,
+    NET_CLIENT = 3
+};
+
+struct NetPlayer {
+    int id = 0;
+    std::string name;
+    int avatar = 0;
+    bool host = false;
+    bool local = false;
+    std::string endpoint;
+};
+
+struct RemotePlayer {
+    int id = 0;
+    std::string name;
+    int avatar = 0;
+    Body body;
+    float targetX = 0, targetY = 0;
+    float muzzle = 0;
+};
+
+struct ChatLine {
+    std::string sender;
+    std::string text;
+    float age = 0;
+};
 
 struct Game {
     struct Palette {
@@ -80,6 +111,26 @@ struct Game {
     float shakeX = 0, shakeY = 0;
     float demoJump = 0;
 
+    // --- локальная сеть (Google Nearby Connections, только Android) ---------
+    int netMode = NET_OFF;
+    int netLocalId = 0;
+    int netHostId = 0;
+    bool netGame = false;
+    uint32_t netSeed = 0;
+    float netSendTimer = 0;
+    std::string netHostEndpoint;
+    std::string netStatus;
+    bool netConnecting = false;
+    int netPendingAction = 0;     // 1 — создать лобби, 2 — найти после разрешений
+    std::string playerName = "КОЛЯН";
+    int avatarIndex = 0;
+    std::vector<NetPlayer> netPlayers;
+    std::vector<RemotePlayer> netRemotes;
+    std::vector<ChatLine> netChat;
+    std::string chatInput;
+    int mpFocus = 0;              // 0 — имя, 1 — создать лобби, 2 — найти
+    int textEdit = 0;             // 0 — нет, 1 — имя, 2 — чат
+
     SDL_Texture* glowTex = nullptr;
     SDL_Texture* vignetteTex = nullptr;
 
@@ -112,6 +163,7 @@ struct Game {
     void snapCamera();
     void updateDeath(float dt);
     void checkPickups();
+    void takeCup(int index, bool local);
     void checkDoor(float dt);
     void advanceLevel();
     void beginSlides(int nextLevel);
@@ -126,6 +178,38 @@ struct Game {
     void spawnDust(float x, float y, int n, SDL_Color c);
     void spawnSparkle(float x, float y, int n, SDL_Color c);
     void spawnConfetti();
+
+    // --- сеть и лобби -------------------------------------------------------
+    Palette avatarPalette(int avatar) const;
+    void updateNetwork(float dt);
+    void handleNetEvent(const NetEvent& ev);
+    void netSendHost(const std::string& msg);
+    void netBroadcast(const std::string& msg);
+    void mpBeginHost();
+    void mpBeginJoin();
+    void mpCancelToMenu();
+    void mpLeaveLobby(bool toTitle = false);
+    void mpStartGame();
+    void mpStartCoop(uint32_t seed, int level);
+    void mpAddChat(const std::string& sender, const std::string& text);
+    void mpSendChat();
+    void mpBroadcastLobby();
+    void mpApplyLobby(const std::string& field);
+    void mpRefreshRemotes();
+    void mpSpawnRemotes();
+    void mpSendPosition();
+    void mpSendShot();
+    void mpSendCup(int index);
+    void mpTakeRemoteCup(int index);
+    void mpPlayerDisconnected(const std::string& endpoint);
+    NetPlayer* mpPlayerByEndpoint(const std::string& endpoint);
+    NetPlayer* mpPlayerById(int id);
+    void mpBeginNameEdit();
+    void mpBeginChatEdit();
+    void mpEndTextEdit();
+    void mpAppendText(const char* text);
+    bool mpTextKey(SDL_Scancode sc);
+    bool textInputActive() const { return textEdit != 0; }
 
     // --- рисование ----------------------------------------------------------
     int sx(float wx) const { return static_cast<int>(std::lround(wx - camX + shakeX)); }
@@ -178,7 +262,8 @@ struct Game {
     void drawBoss(const Monster& m);
     void drawBullets();
     void drawGrenades();
-    void drawGuy(const Body& b, const Palette& p);
+    void drawGuy(const Body& b, const Palette& p, int avatar = 0,
+                 bool remote = false, float muzzleOverride = -1.0f);
     void drawParticles();
     void drawTracers();
     void drawGlows();
@@ -188,6 +273,10 @@ struct Game {
     void drawTouchControls();
     void drawDeathOverlay();
     void drawTitleScreen();
+    void drawMultiplayerScreen();
+    void drawLobbyScreen();
+    void drawAvatarIcon(int avatar, int x, int y, int scale = 2);
+    void drawLobbyChat();
     void drawSettingsScreen();
     void drawSlideScreen();
     void drawSlideWall();

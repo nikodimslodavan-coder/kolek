@@ -56,8 +56,12 @@ constexpr int   JEWEL_SCORE[3] = {200, 400, 600};   // три вида укра�
 
 enum GameState {
     ST_TITLE = 0, ST_PLAY = 1, ST_WIN = 2, ST_DYING = 3, ST_GAMEOVER = 4,
-    ST_SETTINGS = 5, ST_SLIDE = 6, ST_LEVEL_SELECT = 7
+    ST_SETTINGS = 5, ST_SLIDE = 6, ST_LEVEL_SELECT = 7,
+    ST_MULTIPLAYER = 8, ST_LOBBY = 9
 };
+
+constexpr int AVATAR_COUNT = 6;
+constexpr int NET_MAX_PLAYERS = 4;
 enum DeathCause {
     DEATH_SPIDER = 0, DEATH_BAT = 1, DEATH_BULLET = 2, DEATH_DOBERMAN = 3,
     DEATH_FALL = 4, DEATH_BOSS = 5, DEATH_GRENADE = 6

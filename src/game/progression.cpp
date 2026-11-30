@@ -4,30 +4,48 @@
 
 namespace kolek {
 
+void Game::takeCup(int index, bool local)
+{
+    if (index < 0 || index >= static_cast<int>(cups.size())) return;
+    CupItem& c = cups[index];
+    if (c.taken) return;
+
+    c.taken = true;
+    ++cupsGot;
+    score += CUP_SCORE;
+    addScorePopup(CUP_SCORE, SDL_Color{255, 226, 140, 255});
+    if (c.ty >= 0 && c.ty < lvl.h && c.tx >= 0 && c.tx < lvl.w)
+        lvl.rows[c.ty][c.tx] = '.';
+    float cx = c.tx * 16.0f + 8.0f;
+    float cy = c.ty * 16.0f + 8.0f;
+    spawnSparkle(cx, cy, 18, SDL_Color{255, 220, 110, 255});
+    spawnSparkle(cx, cy, 8, SDL_Color{255, 250, 220, 255});
+
+    if (local) {
+        // Чекпоинт — место взятого кубка. Ищем пол под кубком, чтобы
+        // Колян после смерти встал на твёрдую поверхность.
+        int floorRow = c.ty + 1;
+        while (floorRow < lvl.h && !lvl.solid(c.tx, floorRow)) ++floorRow;
+        float cpx = c.tx * TILE + 3.0f;
+        float cpy = ((floorRow < lvl.h) ? floorRow * TILE
+                                        : (c.ty + 1) * TILE) - PLAYER_H;
+        checkpoint = RectF{cpx, cpy, player.w, player.h};
+        mpSendCup(index);
+    }
+}
+
 void Game::checkPickups()
 {
-    // Кубки: +1000 очков и один замок на двери.
-    for (CupItem& c : cups) {
+    // Кубки: +1000 очков и один замок на двери. В кооперативе кубок
+    // засчитывается всей команде: локальный игрок сообщает о находке,
+    // а остальные получают CUP по сети.
+    for (int i = 0; i < static_cast<int>(cups.size()); ++i) {
+        CupItem& c = cups[i];
         if (c.taken) continue;
         RectF cr{c.tx * 16.0f + 2.0f, c.ty * 16.0f + 3.0f, 12.0f, 11.0f};
         if (overlapRect(player.x, player.y, player.w, player.h,
                         cr.x, cr.y, cr.w, cr.h)) {
-            c.taken = true;
-            ++cupsGot;
-            score += CUP_SCORE;
-            addScorePopup(CUP_SCORE, SDL_Color{255, 226, 140, 255});
-            lvl.rows[c.ty][c.tx] = '.';
-            spawnSparkle(cr.x + 6, cr.y + 6, 18, SDL_Color{255, 220, 110, 255});
-            spawnSparkle(cr.x + 6, cr.y + 6, 8, SDL_Color{255, 250, 220, 255});
-
-            // Чекпоинт — место взятого кубка. Ищем пол под кубком, чтобы
-            // Колян после смерти встал на твёрдую поверхность.
-            int floorRow = c.ty + 1;
-            while (floorRow < lvl.h && !lvl.solid(c.tx, floorRow)) ++floorRow;
-            float cpx = c.tx * TILE + 3.0f;
-            float cpy = ((floorRow < lvl.h) ? floorRow * TILE
-                                            : (c.ty + 1) * TILE) - PLAYER_H;
-            checkpoint = RectF{cpx, cpy, player.w, player.h};
+            takeCup(i, true);
         }
     }
 
@@ -71,15 +89,35 @@ void Game::checkDoor(float dt)
     winDelay += dt;
     if (winDelay > 0.8f) {
         winDelay = 0;
-        advanceLevel();
+        if (netMode == NET_CLIENT) {
+            // Клиент не переключает уровень сам: он просит хоста открыть
+            // дверь и повторяет запрос, пока не придёт ADVANCE. Повтор
+            // страхует от потери пакета, хост лишние DOOR игнорирует.
+            netSendHost("DOOR|" + std::to_string(levelIndex));
+        } else {
+            advanceLevel();
+        }
     }
 }
 
 void Game::advanceLevel()
 {
     if (levelIndex + 1 < LEVEL_COUNT) {
-        beginSlides(levelIndex + 1);
+        int next = levelIndex + 1;
+        if (netMode == NET_HOST) {
+            // Хост — единственный, кто решает, что дверь открыта. Новое
+            // зерно уходит клиентам вместе с номером следующего уровня,
+            // чтобы украшения и монстры совпали на всех устройствах.
+            uint32_t nextSeed =
+                (netSeed * 1664525u + 1013904223u) ^ SDL_GetTicks();
+            netSeed = nextSeed;
+            rngState = nextSeed;
+            netBroadcast("ADVANCE|" + std::to_string(next) + "|" +
+                         std::to_string(nextSeed));
+        }
+        beginSlides(next);
     } else {
+        if (netMode == NET_HOST) netBroadcast("WIN");
         spawnSparkle(door.x + door.w * 0.5f, door.y + door.h * 0.5f, 40,
                      SDL_Color{255, 225, 130, 255});
         state = ST_WIN;

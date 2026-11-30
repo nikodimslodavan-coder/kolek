@@ -1347,6 +1347,21 @@ void Game::runSmoke()
     }
     bool menuStart = (state == ST_PLAY);
 
+    // Пункт «СЕТЕВАЯ ИГРА» открывает сетевое меню, а на настольной
+    // сборке создание лобби запрещено и объясняет причину.
+    state = ST_TITLE;
+    menuIndex = 2;
+    {
+        Input in;
+        in.confirm = true;
+        update(1.0f / 120.0f, in);
+    }
+    bool menuMultiplayer = (state == ST_MULTIPLAYER);
+    netStatus.clear();
+    mpBeginHost();
+    bool netDesktopBlocked = (!netSupported() && netMode == NET_OFF &&
+                              state == ST_MULTIPLAYER && !netStatus.empty());
+    mpEndTextEdit();
     state = ST_TITLE;
     menuIndex = 1;
     {
@@ -1441,7 +1456,7 @@ void Game::runSmoke()
     bool escQuitCancel = (state == ST_TITLE && !quitRequested && exitAction == EXIT_NONE);
 
     // «Выход» открывает подтверждение, отмена оставляет игру открытой.
-    menuIndex = 2;
+    menuIndex = 3;
     {
         Input in;
         in.confirm = true;
@@ -1504,17 +1519,21 @@ void Game::runSmoke()
     bool moveAimFwd = (player.lookY == 0);
     bool moveAimOk = moveAimUp && moveAimDown && moveAimFwd;
 
-    bool menuOk = menuStart && menuSettings && bindWaiting && menuRebind &&
+    bool menuOk = menuStart && menuMultiplayer && netDesktopBlocked &&
+                  menuSettings && bindWaiting && menuRebind &&
                   bindWaiting2 && menuRebind2 && settingsBack && escMenu &&
                   escQuitPrompt && escQuitCancel && exitQuits && moveAimOk && exitPrompt && exitPaused &&
                   exitCancelled && exitBack && quitPrompt && quitCancelled && quitBack;
     SDL_Log("exitconfirm: level=%d pause=%d cancel=%d back=%d quit=%d cancel=%d back=%d",
             exitPrompt, exitPaused, exitCancelled, exitBack,
             quitPrompt, quitCancelled, quitBack);
-    SDL_Log("menu: start=%d settings=%d bind=%d/%d rebind=%d/%d "
-            "back=%d esc=%d escquit=%d esccancel=%d exit=%d moveaim=%d/%d/%d ok=%d",
-            menuStart ? 1 : 0, menuSettings ? 1 : 0, bindWaiting ? 1 : 0,
-            bindWaiting2 ? 1 : 0, menuRebind ? 1 : 0, menuRebind2 ? 1 : 0,
+    SDL_Log("menu: start=%d mp=%d netblocked=%d settings=%d bind=%d/%d "
+            "rebind=%d/%d back=%d esc=%d escquit=%d esccancel=%d exit=%d "
+            "moveaim=%d/%d/%d ok=%d",
+            menuStart ? 1 : 0, menuMultiplayer ? 1 : 0,
+            netDesktopBlocked ? 1 : 0, menuSettings ? 1 : 0,
+            bindWaiting ? 1 : 0, bindWaiting2 ? 1 : 0,
+            menuRebind ? 1 : 0, menuRebind2 ? 1 : 0,
             settingsBack ? 1 : 0, escMenu ? 1 : 0, escQuitPrompt ? 1 : 0,
             escQuitCancel ? 1 : 0,
             exitQuits ? 1 : 0, moveAimUp ? 1 : 0,
@@ -1547,6 +1566,82 @@ void Game::runSmoke()
             devDoorSpawned ? 1 : 0, devDoorOpens ? 1 : 0,
             devSelectLoads ? 1 : 0, devSecretOk ? 1 : 0);
 
+    // Сетевой протокол без реального Android: проверяем разбор лобби,
+    // общий кубок и то, что дверь открывает только хост.
+    resetWorld(0);
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    netGame = false;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    {
+        NetPlayer host;
+        host.id = 1;
+        host.name = "ХОСТ";
+        host.avatar = 0;
+        host.host = true;
+        host.local = true;
+        netPlayers.push_back(host);
+    }
+    NetEvent hello;
+    hello.type = NET_EV_PAYLOAD;
+    hello.endpoint = "ep-client";
+    hello.data = "HELLO|ЛЁХА|3";
+    handleNetEvent(hello);
+    bool netHelloOk = (netPlayers.size() == 2 &&
+                       netPlayers[1].name == "ЛЁХА" &&
+                       netPlayers[1].avatar == 3 &&
+                       !netPlayers[1].host);
+
+    netMode = NET_CLIENT;
+    netLocalId = 2;
+    netHostId = 1;
+    netPlayers.clear();
+    netRemotes.clear();
+    state = ST_MULTIPLAYER;
+    NetEvent lobby;
+    lobby.type = NET_EV_PAYLOAD;
+    lobby.data = "LOBBY|1,ХОСТ,0,1;2,Я,3,0";
+    handleNetEvent(lobby);
+    bool netLobbyOk = (netPlayers.size() == 2 &&
+                       netPlayers[0].local == false &&
+                       netPlayers[1].local == true &&
+                       netRemotes.size() == 1 &&
+                       state == ST_LOBBY);
+
+    resetWorld(0);
+    netMode = NET_CLIENT;
+    int totalCups = static_cast<int>(cups.size());
+    cupsGot = totalCups - 1;
+    NetEvent cup;
+    cup.type = NET_EV_PAYLOAD;
+    cup.data = "CUP|0|0";
+    handleNetEvent(cup);
+    bool netCupOk = (cupsGot == totalCups && cups[0].taken);
+
+    resetWorld(0);
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    cupsGot = static_cast<int>(cups.size());
+    NetEvent door;
+    door.type = NET_EV_PAYLOAD;
+    door.data = "DOOR|0";
+    handleNetEvent(door);
+    bool netDoorOk = (state == ST_SLIDE && slideNextLevel == 1);
+
+    netMode = NET_OFF;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    netLocalId = netHostId = 0;
+    bool netOk = netHelloOk && netLobbyOk && netCupOk && netDoorOk;
+    SDL_Log("netproto: hello=%d lobby=%d cup=%d door=%d ok=%d",
+            netHelloOk ? 1 : 0, netLobbyOk ? 1 : 0,
+            netCupOk ? 1 : 0, netDoorOk ? 1 : 0, netOk ? 1 : 0);
+
     bool ok = startFirstFloor && doorBasement && climbed && camOk && stepHeld &&
               stairFall && spiderOk && spiderCrawl &&
               gotCup && killScore && popupOk && jewelScore &&
@@ -1574,7 +1669,7 @@ void Game::runSmoke()
               sawmillGrenadiers == 3 && sawmillTwoFloors &&
               sawmillLadders == 20 && grenadierStill && grenadierThrows &&
               sawmillWin &&
-              menuOk && devSecretOk;
+              menuOk && devSecretOk && netOk;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }
 

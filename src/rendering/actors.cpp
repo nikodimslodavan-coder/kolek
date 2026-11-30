@@ -588,7 +588,8 @@ void Game::drawGrenades()
     }
 }
 
-void Game::drawGuy(const Body& b, const Palette& p)
+void Game::drawGuy(const Body& b, const Palette& p, int avatar, bool remote,
+                   float muzzleOverride)
 {
     if (b.invuln > 0 && b.hurt <= 0 && static_cast<int>(timeSec * 26.0f) % 2 == 0) return;
 
@@ -664,11 +665,46 @@ void Game::drawGuy(const Body& b, const Palette& p)
     SDL_Rect brow{eyeX - 1, eyeY - 1, 3, 1};
     SDL_RenderFillRect(ren, &brow);
 
+    // Причёска и аксессуары: шесть выбранных героев должны читаться
+    // не только на портретах в лобби, но и в самой игре.
+    int av = ((avatar % AVATAR_COUNT) + AVATAR_COUNT) % AVATAR_COUNT;
+    if (av == 1) {
+        // красная кепка Лёхи
+        fillW(b.x - 1.0f, hy - 2.0f, b.w + 2.0f, 3.0f, p.accent);
+        float brimX = (b.facing > 0) ? b.x + b.w - 1.0f : b.x - 3.0f;
+        fillW(brimX, hy + 1.0f, 4.0f, 1.0f, shade(p.accent, 0.72f));
+    } else if (av == 2) {
+        // зелёная шапка Толяна
+        fillW(b.x - 1.0f, hy - 3.0f, b.w + 2.0f, 4.0f, p.accent);
+        fillW(b.x - 1.0f, hy + 1.0f, b.w + 2.0f, 1.0f, p.coatDark);
+    } else if (av == 3) {
+        // тёмные очки Серого
+        fillW(b.x - 1.0f, hy + 3.0f, b.w + 2.0f, 2.0f,
+              SDL_Color{20, 18, 24, 255});
+        SDL_SetRenderDrawColor(ren, 150, 210, 230, 190);
+        SDL_Rect glint{eyeX, eyeY, 2, 1};
+        SDL_RenderFillRect(ren, &glint);
+    } else if (av == 4) {
+        // борода Макса
+        fillW(b.x - 1.0f, hy + 5.0f, b.w + 2.0f, 2.0f, p.hair);
+        fillW(b.x + (b.facing > 0 ? 1.0f : b.w - 4.0f), hy + 6.0f,
+              3.0f, 1.0f, p.hair);
+    } else if (av == 5) {
+        // кепка и золотая цепь Димона
+        fillW(b.x - 1.0f, hy - 2.0f, b.w + 2.0f, 3.0f,
+              SDL_Color{40, 38, 44, 255});
+        float brimX = (b.facing > 0) ? b.x + b.w - 1.0f : b.x - 3.0f;
+        fillW(brimX, hy + 1.0f, 4.0f, 1.0f, SDL_Color{24, 22, 28, 255});
+        fillW(b.x + 1.0f, bodyY + 4.0f, b.w - 2.0f, 1.0f,
+              SDL_Color{224, 184, 76, 255});
+    }
+
     // дробовик в руках: ствол поворачивается по диагонали вместе со взглядом
     float aimAng = b.lookY * AIM_DIAG;
     float ax = b.facing * std::cos(aimAng);
     float ay = std::sin(aimAng);
-    float kick = (gunKick > 0.0f) ? (gunKick / 0.14f) * 1.5f : 0.0f;
+    float kick = (!remote && gunKick > 0.0f)
+                     ? (gunKick / 0.14f) * 1.5f : 0.0f;
     float shoulderX = b.x + b.w * 0.5f + b.facing * 1.0f - b.facing * kick * 0.4f;
     float shoulderY = b.y + 12.0f - ay * kick * 0.3f;
     if (!b.climbing && b.hurt <= 0) {
@@ -696,8 +732,9 @@ void Game::drawGuy(const Body& b, const Palette& p)
         }
     }
 
-    // вспышка выстрела
-    if (muzzle > 0.0f) {
+    // вспышка выстрела (у удалённого игрока — свой таймер)
+    float mz = (muzzleOverride >= 0.0f) ? muzzleOverride : muzzle;
+    if (mz > 0.0f) {
         float tipX = shoulderX + ax * 9.0f;
         float tipY = shoulderY + ay * 9.0f;
         int mx = sx(tipX);

@@ -71,4 +71,6 @@ android {
 }
 
 dependencies {
+    // Google Nearby Connections — сетевая игра только на Android.
+    implementation 'com.google.android.gms:play-services-nearby:19.3.0'
 }
