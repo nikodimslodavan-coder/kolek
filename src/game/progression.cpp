@@ -49,8 +49,10 @@ void Game::checkPickups()
         }
     }
 
-    // Украшения: 200, 400 или 600 очков.
-    for (Jewel& jw : jewelry) {
+    // Украшения: 200, 400 или 600 очков. Взятое украшение не удаляем из
+    // вектора — индексы должны совпадать с маской в сетевом снимке мира.
+    for (int i = 0; i < static_cast<int>(jewelry.size()); ++i) {
+        Jewel& jw = jewelry[i];
         if (jw.taken) continue;
         if (overlapRect(player.x, player.y, player.w, player.h,
                         jw.x - 2.0f, jw.y - 2.0f, 15.0f, 14.0f)) {
@@ -61,11 +63,9 @@ void Game::checkPickups()
                                              : SDL_Color{255, 215, 120, 255};
             addScorePopup(JEWEL_SCORE[jw.type], glint);
             spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 14, glint);
+            if (netMode == NET_CLIENT) mpSendJewel(i);
         }
     }
-    jewelry.erase(std::remove_if(jewelry.begin(), jewelry.end(),
-                                 [](const Jewel& jw) { return jw.taken; }),
-                  jewelry.end());
 }
 
 void Game::checkDoor(float dt)

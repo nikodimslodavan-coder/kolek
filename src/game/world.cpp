@@ -345,6 +345,7 @@ void Game::resetWorld(int index)
 
     // монстры
     monsters.clear();
+    netMonsterId = 0;
     for (int ty = 0; ty < lvl.h; ++ty) {
         for (int tx = 0; tx < lvl.w; ++tx) {
             char c = lvl.at(tx, ty);
@@ -431,6 +432,7 @@ void Game::resetWorld(int index)
             }
             m.homeX = m.b.x;
             m.homeY = m.b.y;
+            m.netId = ++netMonsterId;
             monsters.push_back(m);
         }
     }

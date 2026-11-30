@@ -476,7 +476,11 @@ void Game::runSmoke()
         jewelry.push_back(jw);
     }
     checkPickups();
-    bool jewelScore = (score == 200 + 400 + 600 && jewelry.empty());
+    bool jewelScore = (score == 200 + 400 + 600);
+    bool jewelTaken = !jewelry.empty();
+    for (const Jewel& jw : jewelry)
+        if (!jw.taken) jewelTaken = false;
+    jewelScore = jewelScore && jewelTaken;
     SDL_Log("jewel: score=%d left=%d ok=%d", score,
             static_cast<int>(jewelry.size()), jewelScore ? 1 : 0);
 
@@ -1642,6 +1646,77 @@ void Game::runSmoke()
             netHelloOk ? 1 : 0, netLobbyOk ? 1 : 0,
             netCupOk ? 1 : 0, netDoorOk ? 1 : 0, netOk ? 1 : 0);
 
+    // Снимок мира: хост упаковывает монстров, пули, гранаты, кубки и
+    // украшения — клиент обязан применить всё это из одного пакета.
+    resetWorld(0);
+    netMode = NET_HOST;
+    netGame = true;
+    if (!monsters.empty()) {
+        monsters[0].hp = 13;
+        monsters[0].maxHp = 13;
+    }
+    float worldMonX = monsters.empty() ? 0.0f : monsters[0].b.x;
+    score = 4321;
+    kills = 2;
+    if (!cups.empty()) takeCup(0, false);
+    int worldCups = cupsGot;
+    int worldScore = score;
+    int worldMonsters = static_cast<int>(monsters.size());
+    if (!jewelry.empty()) jewelry[0].taken = true;
+    Bullet worldBullet;
+    worldBullet.x = 100.0f; worldBullet.y = 50.0f;
+    worldBullet.vx = 120.0f; worldBullet.dir = 1;
+    bullets.push_back(worldBullet);
+    Grenade worldGrenade;
+    worldGrenade.x = 200.0f; worldGrenade.y = 100.0f;
+    worldGrenade.vx = 10.0f; worldGrenade.vy = -5.0f;
+    worldGrenade.fuse = 1.0f;
+    grenades.push_back(worldGrenade);
+    std::string worldPacket = mpBuildWorld();
+
+    resetWorld(0);
+    netMode = NET_CLIENT;
+    netGame = true;
+    score = 0;
+    kills = 0;
+    NetEvent worldEv;
+    worldEv.type = NET_EV_PAYLOAD;
+    worldEv.data = worldPacket;
+    handleNetEvent(worldEv);
+    bool worldOk = (score == worldScore && kills == 2 && cupsGot == worldCups &&
+                    static_cast<int>(monsters.size()) == worldMonsters &&
+                    !monsters.empty() && monsters[0].hp == 13 &&
+                    std::fabs(monsters[0].netX - worldMonX) < 0.2f &&
+                    bullets.size() == 1 && grenades.size() == 1 &&
+                    !jewelry.empty() && jewelry[0].taken);
+    SDL_Log("worldsync: score=%d kills=%d cups=%d/%d mon=%d/%d hp=%d "
+            "bul=%d gren=%d ok=%d",
+            score, kills, cupsGot, worldCups,
+            static_cast<int>(monsters.size()), worldMonsters,
+            monsters.empty() ? 0 : monsters[0].hp,
+            static_cast<int>(bullets.size()), static_cast<int>(grenades.size()),
+            worldOk ? 1 : 0);
+
+    // Клиентский тик: объекты из снимка плавно подтягиваются и не падают.
+    player.invuln = 5.0f;
+    int clientTicks = static_cast<int>(monsters.size());
+    for (int i = 0; i < 8; ++i) {
+        updateClientMonsters(1.0f / 60.0f);
+        updateBullets(1.0f / 60.0f);
+        updateGrenades(1.0f / 60.0f);
+    }
+    bool worldTick = (static_cast<int>(monsters.size()) == clientTicks &&
+                      static_cast<int>(grenades.size()) == 1 &&
+                      state == ST_PLAY);
+    SDL_Log("worldtick: mon=%d gren=%d state=%d ok=%d",
+            static_cast<int>(monsters.size()), static_cast<int>(grenades.size()),
+            state, worldTick ? 1 : 0);
+    netMode = NET_OFF;
+    netGame = false;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+
     bool ok = startFirstFloor && doorBasement && climbed && camOk && stepHeld &&
               stairFall && spiderOk && spiderCrawl &&
               gotCup && killScore && popupOk && jewelScore &&
@@ -1669,7 +1744,7 @@ void Game::runSmoke()
               sawmillGrenadiers == 3 && sawmillTwoFloors &&
               sawmillLadders == 20 && grenadierStill && grenadierThrows &&
               sawmillWin &&
-              menuOk && devSecretOk && netOk;
+              menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }
 

@@ -45,6 +45,10 @@ struct Monster {
     float webAnchorX = 0, webAnchorY = 0, webTargetY = 0;
     float webTimer = 0;
     bool  dead = false;
+    // Кооператив: сетевой id (стабилен у хоста) и целевая позиция из
+    // последнего снимка мира. -99999 — снимка ещё не было.
+    int   netId = 0;
+    float netX = -99999.0f, netY = -99999.0f;
 };
 
 struct Particle {

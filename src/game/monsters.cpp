@@ -6,6 +6,13 @@ namespace kolek {
 
 void Game::updateMonsters(float dt)
 {
+    // На клиенте ИИ не работает: позиции монстров приходят от хоста в
+    // снимках WORLD, здесь только сглаживание и контакт с локальным игроком.
+    if (netMode == NET_CLIENT) {
+        updateClientMonsters(dt);
+        return;
+    }
+
     float pcx = player.x + player.w * 0.5f;
     float pcy = player.y + player.h * 0.5f;
 
@@ -185,6 +192,48 @@ void Game::updateMonsters(float dt)
                    monsters.end());
 }
 
+void Game::updateClientMonsters(float dt)
+{
+    for (Monster& m : monsters) {
+        if (m.hurtFlash > 0) m.hurtFlash -= dt;
+
+        if (m.netX > -90000.0f) {
+            float prevX = m.b.x;
+            float k = clampf(dt * 14.0f, 0.0f, 1.0f);
+            float dx = m.netX - m.b.x;
+            float dy = m.netY - m.b.y;
+            if (std::fabs(dx) > 250.0f || std::fabs(dy) > 250.0f) {
+                m.b.x = m.netX;
+                m.b.y = m.netY;
+            } else {
+                m.b.x += dx * k;
+                m.b.y += dy * k;
+            }
+            // Скорость нужна анимации шага (drawGuy/drawSpider смотрят на vx).
+            if (dt > 0.0001f)
+                m.b.vx = clampf((m.b.x - prevX) / dt, -220.0f, 220.0f);
+        }
+
+        // Анимация: своего ИИ у клиента нет, поэтому шаг/ползти считаем по
+        // фактической скорости, чтобы спрайты не замирали между снимками.
+        float rate = (m.type == 0) ? 6.0f : (m.type == 3) ? 16.0f : 4.0f;
+        m.anim += dt * ((std::fabs(m.b.vx) > 4.0f) ? rate : rate * 0.5f);
+
+        if (state == ST_PLAY && player.invuln <= 0 &&
+            overlapRect(player.x + 1.0f, player.y + 3.0f,
+                        player.w - 2.0f, player.h - 4.0f,
+                        m.b.x + 1.0f, m.b.y + 1.0f,
+                        m.b.w - 2.0f, m.b.h - 2.0f)) {
+            killPlayer(m.type == 0 ? DEATH_SPIDER
+                                   : (m.type == 1) ? DEATH_BAT
+                                   : (m.type == 2) ? DEATH_BULLET
+                                   : (m.type == 4) ? DEATH_BOSS
+                                                   : DEATH_DOBERMAN);
+            break;
+        }
+    }
+}
+
 void Game::updateSpider(Monster& m, float dt, float dxp)
 {
     Body& b = m.b;
@@ -264,6 +313,22 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
 
 void Game::updateBullets(float dt)
 {
+    if (netMode == NET_CLIENT) {
+        // Пули ведёт хост; клиент дорисовывает их движение между снимками
+        // и проверяет попадание только в своего игрока.
+        for (Bullet& k : bullets) {
+            k.x += k.vx * dt;
+            k.spin += dt * 13.0f;
+            if (state == ST_PLAY && player.invuln <= 0 &&
+                overlapRect(k.x - 3.0f, k.y - 2.5f, 6.0f, 5.0f,
+                            player.x, player.y, player.w, player.h)) {
+                killPlayer(DEATH_BULLET);
+                return;
+            }
+        }
+        return;
+    }
+
     std::vector<Bullet> keep;
     keep.reserve(bullets.size());
     for (Bullet& k : bullets) {
@@ -341,6 +406,27 @@ void Game::explodeGrenade(const Grenade& g)
 
 void Game::updateGrenades(float dt)
 {
+    if (netMode == NET_CLIENT) {
+        // Гранаты приходят из снимка и дальше летят локально: так взрыв
+        // и урон локальному игроку не ждут следующего пакета.
+        for (Grenade& g : grenades) {
+            if (g.exploded) continue;
+            g.fuse -= dt;
+            g.spin += dt * 9.0f;
+            g.vy = std::min(g.vy + 700.0f * dt, 520.0f);
+            g.x += g.vx * dt;
+            g.y += g.vy * dt;
+            if (g.fuse <= 0.0f) {
+                g.exploded = true;
+                explodeGrenade(g);
+            }
+        }
+        grenades.erase(std::remove_if(grenades.begin(), grenades.end(),
+                                      [](const Grenade& g) { return g.exploded; }),
+                       grenades.end());
+        return;
+    }
+
     for (Grenade& g : grenades) {
         if (g.exploded) continue;
         g.fuse -= dt;

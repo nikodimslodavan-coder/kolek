@@ -320,6 +320,8 @@ void Game::mpStartCoop(uint32_t seed, int level)
 {
     netSeed = seed;
     rngState = seed;
+    netWorldTimer = 0;
+    netSendTimer = 0;
     levelIndex = std::max(0, std::min(level, LEVEL_COUNT - 1));
     kills = 0;
     score = 0;
@@ -402,6 +404,277 @@ void Game::mpTakeRemoteCup(int index)
     if (cups[index].taken) return;
     takeCup(index, false);
 }
+
+void Game::mpSendFire(float ox, float oy, float aimAng, int facing)
+{
+    if (netMode == NET_OFF || !netGame) return;
+    std::string msg = "FIRE|" + std::to_string(levelIndex) + "|" +
+                      fixed1(ox) + "|" + fixed1(oy) + "|" +
+                      std::to_string(static_cast<int>(std::lround(aimAng * 1000.0f))) +
+                      "|" + std::to_string(facing >= 0 ? 1 : -1);
+    if (netMode == NET_HOST) netBroadcast(msg);
+    else netSendHost(msg);
+}
+
+void Game::mpApplyRemoteFire(int id, float ox, float oy, float aimAng, int facing)
+{
+    (void)id;
+    if (state != ST_PLAY) return;
+    // Тот же веер дроби, что и у локального выстрела: клиент прислал
+    // только точку дула и направление, разброс считает хост.
+    for (int i = 0; i < PELLET_COUNT; ++i) {
+        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+        float ang = aimAng + fan + rndf(rngState, -0.006f, 0.006f);
+        float dx = std::cos(ang);
+        float dy = std::sin(ang);
+        Monster* hit = nullptr;
+        float ex = ox + dx * SHOT_RANGE;
+        float ey = oy + dy * SHOT_RANGE;
+        for (float t = 0.0f; t <= SHOT_RANGE; t += 2.5f) {
+            float px = ox + dx * t;
+            float py = oy + dy * t;
+            if (lvl.solidRect(px - 1.0f, py - 1.0f, 2.0f, 2.0f)) {
+                ex = px;
+                ey = py;
+                break;
+            }
+            for (Monster& m : monsters) {
+                if (m.dead) continue;
+                if (px > m.b.x && px < m.b.x + m.b.w &&
+                    py > m.b.y && py < m.b.y + m.b.h) {
+                    hit = &m;
+                    ex = px;
+                    ey = py;
+                    break;
+                }
+            }
+            if (hit) break;
+        }
+        if (hit) damageMonster(*hit, 1, static_cast<float>(facing));
+
+        Tracer tr;
+        tr.x0 = ox;
+        tr.y0 = oy;
+        tr.x1 = ex;
+        tr.y1 = ey;
+        tr.life = tr.maxLife = rndf(rngState, 0.18f, 0.24f);
+        tr.color = SDL_Color{255, 226, 150, 255};
+        tracers.push_back(tr);
+    }
+}
+
+void Game::mpSendJewel(int index)
+{
+    if (netMode == NET_OFF || !netGame) return;
+    std::string msg = "JEWEL|" + std::to_string(levelIndex) + "|" +
+                      std::to_string(index);
+    if (netMode == NET_HOST) netBroadcast(msg);
+    else netSendHost(msg);
+}
+
+void Game::mpApplyRemoteJewel(int index)
+{
+    if (index < 0 || index >= static_cast<int>(jewelry.size())) return;
+    Jewel& jw = jewelry[index];
+    if (jw.taken) return;
+    jw.taken = true;
+    score += JEWEL_SCORE[jw.type];
+    SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
+                    : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
+                                     : SDL_Color{255, 215, 120, 255};
+    addScorePopup(JEWEL_SCORE[jw.type], glint);
+    spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 14, glint);
+}
+
+std::string Game::mpBuildWorld()
+{
+    // Кубки и украшения передаются битовыми строками: индексы в векторах
+    // стабильны (взятую вещь не удаляем, а только помечаем), поэтому
+    // маска надёжно совпадает у хоста и клиентов.
+    std::string cupBits;
+    for (const CupItem& c : cups) cupBits += c.taken ? '1' : '0';
+    if (cupBits.empty()) cupBits = "-";
+
+    std::string jewelBits;
+    for (const Jewel& jw : jewelry) jewelBits += jw.taken ? '1' : '0';
+    if (jewelBits.empty()) jewelBits = "-";
+
+    std::string mons;
+    for (const Monster& m : monsters) {
+        if (m.dead) continue;
+        if (!mons.empty()) mons += ";";
+        mons += std::to_string(m.netId) + "," + std::to_string(m.type) + "," +
+                fixed1(m.b.x) + "," + fixed1(m.b.y) + "," +
+                fixed1(m.b.w) + "," + fixed1(m.b.h) + "," +
+                fixed1(m.b.vx) + "," + std::to_string(m.b.facing) + "," +
+                std::to_string(static_cast<int>(m.anim)) + "," +
+                std::to_string(m.hp) + "," + std::to_string(m.maxHp) + "," +
+                std::to_string(m.webState) + "," +
+                fixed1(m.webAnchorX) + "," + fixed1(m.webAnchorY) + "," +
+                std::to_string(static_cast<int>(std::lround(m.hurtFlash * 1000.0f))) + "," +
+                std::to_string(static_cast<int>(std::lround(m.throwCd * 100.0f)));
+    }
+
+    std::string bul;
+    for (const Bullet& k : bullets) {
+        if (!bul.empty()) bul += ";";
+        bul += fixed1(k.x) + "," + fixed1(k.y) + "," + fixed1(k.vx) + "," +
+               std::to_string(k.dir) + "," +
+               std::to_string(static_cast<int>(k.spin * 10.0f));
+    }
+
+    std::string gren;
+    for (const Grenade& g : grenades) {
+        if (g.exploded) continue;
+        if (!gren.empty()) gren += ";";
+        gren += fixed1(g.x) + "," + fixed1(g.y) + "," +
+                fixed1(g.vx) + "," + fixed1(g.vy) + "," +
+                std::to_string(static_cast<int>(std::lround(g.fuse * 100.0f))) + "," +
+                std::to_string(static_cast<int>(g.spin * 10.0f));
+    }
+
+    return "WORLD|" + std::to_string(levelIndex) + "|" +
+           std::to_string(score) + "|" + std::to_string(kills) + "|" +
+           std::to_string(cupsGot) + "|" + (bossDefeated ? "1" : "0") + "|" +
+           cupBits + "|" + jewelBits + "|" + mons + "|" + bul + "|" + gren;
+}
+
+void Game::mpSendWorld()
+{
+    if (netMode != NET_HOST || !netGame || state != ST_PLAY) return;
+    netBroadcast(mpBuildWorld());
+}
+
+void Game::mpApplyWorld(const std::string& data)
+{
+    if (netMode != NET_CLIENT || !netGame || state != ST_PLAY) return;
+    std::vector<std::string> f = split(data, '|');
+    if (f.size() < 11) return;
+    if (toInt(f[1], -1) != levelIndex) return;
+
+    // Счёт и чашки только растут, поэтому берём максимум: так локальные
+    // предсказания клиента не «отыгрывают» назад, когда придёт хост-снимок.
+    // Кубки применяем до счёта: takeCup сам добавляет очки за найденный кубок.
+    if (f[6] != "-") {
+        for (int i = 0; i < static_cast<int>(cups.size()) && i < static_cast<int>(f[6].size()); ++i)
+            if (f[6][i] == '1' && !cups[i].taken) takeCup(i, false);
+    }
+    if (f[7] != "-") {
+        for (int i = 0; i < static_cast<int>(jewelry.size()) && i < static_cast<int>(f[7].size()); ++i)
+            if (f[7][i] == '1') jewelry[i].taken = true;
+    }
+
+    score = std::max(score, toInt(f[2]));
+    kills = std::max(kills, toInt(f[3]));
+    if (toInt(f[5]) != 0) bossDefeated = true;
+
+    // Монстры: сопоставляем по типу и близости, чтобы сохранить плавную
+    // интерполяцию и не терять эффекты попаданий.
+    std::vector<Monster> incoming;
+    for (const std::string& entry : split(f[8], ';')) {
+        if (entry.empty()) continue;
+        std::vector<std::string> p = split(entry, ',');
+        if (p.size() < 16) continue;
+        Monster m;
+        m.netId = toInt(p[0]);
+        m.type = toInt(p[1]);
+        m.b.w = toInt(p[4]) / 10.0f;
+        m.b.h = toInt(p[5]) / 10.0f;
+        m.b.vx = toInt(p[6]) / 10.0f;
+        m.b.facing = toInt(p[7], 1) >= 0 ? 1 : -1;
+        m.anim = static_cast<float>(toInt(p[8]));
+        m.hp = toInt(p[9], 1);
+        m.maxHp = toInt(p[10], m.hp);
+        m.webState = toInt(p[11]);
+        m.webAnchorX = toInt(p[12]) / 10.0f;
+        m.webAnchorY = toInt(p[13]) / 10.0f;
+        m.hurtFlash = toInt(p[14]) / 1000.0f;
+        m.throwCd = toInt(p[15]) / 100.0f;
+        m.netX = toInt(p[2]) / 10.0f;
+        m.netY = toInt(p[3]) / 10.0f;
+        m.b.x = m.netX;
+        m.b.y = m.netY;
+        incoming.push_back(m);
+    }
+
+    std::vector<char> used(monsters.size(), 0);
+    std::vector<Monster> next;
+    next.reserve(incoming.size());
+    for (Monster& inc : incoming) {
+        // Сначала ищем по стабильному сетевому id, при первом снимке —
+        // по типу и близости, чтобы не терять интерполяцию.
+        int best = -1;
+        for (int i = 0; i < static_cast<int>(monsters.size()); ++i) {
+            if (used[i] || monsters[i].type != inc.type) continue;
+            if (monsters[i].netId == inc.netId) {
+                best = i;
+                break;
+            }
+        }
+        if (best < 0) {
+            float bestD = 48.0f * 48.0f;
+            for (int i = 0; i < static_cast<int>(monsters.size()); ++i) {
+                if (used[i] || monsters[i].type != inc.type) continue;
+                float dx = monsters[i].b.x - inc.netX;
+                float dy = monsters[i].b.y - inc.netY;
+                float d = dx * dx + dy * dy;
+                if (d < bestD) {
+                    bestD = d;
+                    best = i;
+                }
+            }
+        }
+        if (best >= 0) {
+            used[best] = 1;
+            inc.b.x = monsters[best].b.x;
+            inc.b.y = monsters[best].b.y;
+            // Анимацию ведём локально, чтобы шаг не дёргался на 15 Гц.
+            inc.anim = monsters[best].anim;
+        }
+        next.push_back(inc);
+    }
+    // Пропавший монстр — убит хостом: брызги и очки в точке гибели.
+    for (int i = 0; i < static_cast<int>(monsters.size()); ++i) {
+        if (used[i] || monsters[i].type == 4) continue;
+        Monster& m = monsters[i];
+        spawnSparkle(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h * 0.5f, 14,
+                     SDL_Color{150, 40, 45, 255});
+    }
+    monsters.swap(next);
+
+    // Пули и гранаты полностью ведомы хостом; клиент лишь дорисовывает
+    // движение между снимками.
+    bullets.clear();
+    for (const std::string& entry : split(f[9], ';')) {
+        if (entry.empty()) continue;
+        std::vector<std::string> p = split(entry, ',');
+        if (p.size() < 5) continue;
+        Bullet k;
+        k.x = toInt(p[0]) / 10.0f;
+        k.y = toInt(p[1]) / 10.0f;
+        k.vx = toInt(p[2]) / 10.0f;
+        k.dir = toInt(p[3], 1) >= 0 ? 1 : -1;
+        k.spin = toInt(p[4]) / 10.0f;
+        bullets.push_back(k);
+    }
+
+    grenades.clear();
+    for (const std::string& entry : split(f[10], ';')) {
+        if (entry.empty()) continue;
+        std::vector<std::string> p = split(entry, ',');
+        if (p.size() < 6) continue;
+        Grenade g;
+        g.x = toInt(p[0]) / 10.0f;
+        g.y = toInt(p[1]) / 10.0f;
+        g.vx = toInt(p[2]) / 10.0f;
+        g.vy = toInt(p[3]) / 10.0f;
+        g.fuse = toInt(p[4]) / 100.0f;
+        g.spin = toInt(p[5]) / 10.0f;
+        if (g.fuse <= 0.02f) continue;   // уже рванула на хосте
+        grenades.push_back(g);
+    }
+}
+
 
 void Game::mpPlayerDisconnected(const std::string& endpoint)
 {
@@ -530,6 +803,15 @@ void Game::updateNetwork(float dt)
     if (netGame && netSendTimer <= 0.0f) {
         netSendTimer = 0.08f;
         mpSendPosition();
+    }
+    if (netGame && netMode == NET_HOST) {
+        netWorldTimer -= dt;
+        if (netWorldTimer <= 0.0f) {
+            // 15 Гц: мир (монстры, пули, гранаты, кубки) полностью
+            // ведёт хост, клиенты плавно догоняют позиции между снимками.
+            netWorldTimer = 0.066f;
+            mpSendWorld();
+        }
     }
 }
 
@@ -776,6 +1058,7 @@ void Game::handleNetEvent(const NetEvent& ev)
         if (f.size() < 2) return;
         int level = toInt(f[1]);
         if (level != levelIndex || state != ST_PLAY) return;
+        if (levelIndex == 3 && !bossDefeated) return;
         if (cupsGot < static_cast<int>(cups.size())) return;
         advanceLevel();
         return;
@@ -825,6 +1108,50 @@ void Game::handleNetEvent(const NetEvent& ev)
             for (RemotePlayer& rp : netRemotes)
                 if (rp.id == id) rp.muzzle = 0.10f;
         }
+        return;
+    }
+
+    if (kind == "FIRE") {
+        if (f.size() < 6) return;
+        if (toInt(f[1], -1) != levelIndex) return;
+        float ox = toInt(f[2]) / 10.0f;
+        float oy = toInt(f[3]) / 10.0f;
+        float ang = toInt(f[4]) / 1000.0f;
+        int facing = toInt(f[5], 1) >= 0 ? 1 : -1;
+        if (netMode == NET_HOST) {
+            if (!netGame) return;
+            NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
+            if (!p) return;
+            mpApplyRemoteFire(p->id, ox, oy, ang, facing);
+        } else {
+            // Выстрел хоста: только визуальные трассеры, урон считает хост.
+            for (int i = 0; i < PELLET_COUNT; ++i) {
+                float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+                float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+                Tracer tr;
+                tr.x0 = ox;
+                tr.y0 = oy;
+                tr.x1 = ox + std::cos(a) * SHOT_RANGE;
+                tr.y1 = oy + std::sin(a) * SHOT_RANGE;
+                tr.life = tr.maxLife = 0.2f;
+                tr.color = SDL_Color{255, 226, 150, 255};
+                tracers.push_back(tr);
+            }
+        }
+        return;
+    }
+
+    if (kind == "JEWEL" && netMode == NET_HOST) {
+        if (!netGame || f.size() < 3) return;
+        NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
+        if (!p) return;
+        if (toInt(f[1], -1) != levelIndex) return;
+        mpApplyRemoteJewel(toInt(f[2]));
+        return;
+    }
+
+    if (kind == "WORLD" && netMode == NET_CLIENT) {
+        mpApplyWorld(ev.data);
         return;
     }
 

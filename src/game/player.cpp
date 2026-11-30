@@ -206,6 +206,11 @@ void Game::fireShot(const Input& in)
     float oy = shoulderY + dirY * 9.0f;
     float baseAng = std::atan2(dirY, dirX);
 
+    // Клиент не наносит урон сам: хост авторитетен для монстров. Отправляем
+    // дуло и угол, хост повторит веер дроби по своей копии мира. Хост тоже
+    // рассылает свой выстрел — клиенты рисуют трассеры, но урон не считают.
+    if (netMode != NET_OFF && netGame) mpSendFire(ox, oy, baseAng, player.facing);
+
     for (int i = 0; i < PELLET_COUNT; ++i) {
         // Веер: средняя дробина летит прямо, крайние — в стороны.
         float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
@@ -236,7 +241,7 @@ void Game::fireShot(const Input& in)
             }
             if (hit) break;
         }
-        if (hit) damageMonster(*hit, 1, player.facing);
+        if (hit && netMode != NET_CLIENT) damageMonster(*hit, 1, player.facing);
 
         // Угасающий трассер: от дула до точки попадания или до конца экрана.
         Tracer tr;

@@ -118,6 +118,8 @@ struct Game {
     bool netGame = false;
     uint32_t netSeed = 0;
     float netSendTimer = 0;
+    float netWorldTimer = 0;
+    int netMonsterId = 0;         // стабильные id монстров для снимков мира
     std::string netHostEndpoint;
     std::string netStatus;
     bool netConnecting = false;
@@ -201,6 +203,14 @@ struct Game {
     void mpSendShot();
     void mpSendCup(int index);
     void mpTakeRemoteCup(int index);
+    void mpSendFire(float ox, float oy, float aimAng, int facing);
+    void mpApplyRemoteFire(int id, float ox, float oy, float aimAng, int facing);
+    void mpSendJewel(int index);
+    void mpApplyRemoteJewel(int index);
+    std::string mpBuildWorld();
+    void mpSendWorld();
+    void mpApplyWorld(const std::string& data);
+    void updateClientMonsters(float dt);
     void mpPlayerDisconnected(const std::string& endpoint);
     NetPlayer* mpPlayerByEndpoint(const std::string& endpoint);
     NetPlayer* mpPlayerById(int id);
