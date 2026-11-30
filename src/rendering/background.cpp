@@ -694,10 +694,14 @@ void Game::drawSawmillWallpaper()
         SDL_RenderDrawLine(ren, cx - ir + 8, cy + 6, cx + ir - 12, cy + 14);
         SDL_RenderDrawLine(ren, cx - 6, cy - ir + 10, cx + 8, cy + ir - 12);
     };
-    blade(712.0f, floorY - 108.0f, 44.0f);
-    blade(1304.0f, floorY - 104.0f, 38.0f);
-    addLight(712.0f, floorY - 108.0f, 78.0f,
+    // Нижний цех: две большие пилы под перекрытием второго этажа.
+    blade(712.0f, floorY - 58.0f, 42.0f);
+    blade(1304.0f, floorY - 62.0f, 36.0f);
+    addLight(712.0f, floorY - 58.0f, 78.0f,
              SDL_Color{255, 196, 118, 255}, 22.0f);
+    // Верхний настил: пила поменьше над лестницей.
+    blade(520.0f, 112.0f, 26.0f);
+    addLight(520.0f, 112.0f, 54.0f, SDL_Color{255, 196, 118, 255}, 16.0f);
 
     // Штабель брёвен слева и ржавый конвейер справа.
     auto logPile = [&](float px, float py) {

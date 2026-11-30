@@ -348,13 +348,15 @@ void Game::resetWorld(int index)
     for (int ty = 0; ty < lvl.h; ++ty) {
         for (int tx = 0; tx < lvl.w; ++tx) {
             char c = lvl.at(tx, ty);
-            if (c != 'z' && c != 'v' && c != 'n' && c != 'd' && c != 'B')
+            if (c != 'z' && c != 'v' && c != 'n' && c != 'd' &&
+                c != 'B' && c != 'g')
                 continue;
             Monster m;
             m.type = (c == 'z') ? 0
                      : (c == 'v') ? 1
                      : (c == 'n') ? 2
-                     : (c == 'B') ? 4 : 3;
+                     : (c == 'B') ? 4
+                     : (c == 'g') ? 5 : 3;
             m.seed = rndf(rngState, 0.0f, 6.28f);
             m.b.facing = (hash2(tx, ty) & 1u) ? 1 : -1;
             if (m.type == 4) {
@@ -384,6 +386,22 @@ void Game::resetWorld(int index)
                 m.webAnchorX = m.b.x + m.b.w * 0.5f;
                 m.webAnchorY = m.b.y;
                 m.hp = m.maxHp = 3;
+            } else if (m.type == 5) {
+                // Метатель гранат: сидит в оконном проломе на подоконнике,
+                // никуда не ходит и бросает гранаты в сторону Коляна.
+                m.b.w = 14;
+                m.b.h = 26;
+                m.b.x = tx * 16.0f + 1.0f;
+                int floorRow = ty;
+                while (floorRow < lvl.h && !lvl.solid(tx, floorRow) &&
+                       !lvl.stepTile(tx, floorRow))
+                    ++floorRow;
+                m.b.y = (floorRow < lvl.h)
+                            ? (floorRow * 16.0f - m.b.h)
+                            : (ty * 16.0f + 16.0f - m.b.h);
+                m.hp = m.maxHp = GRENADIER_HP;
+                m.throwCd = rndf(rngState, 1.0f, 2.5f);
+                m.b.facing = (tx < lvl.w / 2) ? 1 : -1;
             } else if (m.type == 3) {
                 // доберман: длинный и низкий, хитбокс занижен — проходит
                 // под высокими выстрелами и кусает за ноги.

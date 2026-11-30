@@ -47,8 +47,11 @@ constexpr float BOSS_BLAST_R   = 36.0f;  // радиус взрыва грана
 constexpr float JEEP_X         = 396.0f; // джип на парковке — роль двери
 constexpr float JEEP_W         = 72.0f;  // зона, где Колян садится в машину
 constexpr float JEEP_DOOR_H    = 32.0f;
-// паук, браток с битой, браток с пистолетом, доберман, босс
-constexpr int   KILL_SCORE[5]  = {200, 100, 300, 250, BOSS_SCORE};
+constexpr int   GRENADIER_HP   = 3;      // метатель гранат в окне
+constexpr float GRENADIER_CD   = 3.4f;   // пауза между гранатами
+constexpr float GRENADIER_RANGE = 300.0f;// с какой дистанции он бросает
+// паук, браток с битой, браток с пистолетом, доберман, босс, метатель гранат
+constexpr int   KILL_SCORE[6]  = {200, 100, 300, 250, BOSS_SCORE, 400};
 constexpr int   JEWEL_SCORE[3] = {200, 400, 600};   // три вида украшений
 
 enum GameState {

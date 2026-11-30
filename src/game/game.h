@@ -103,6 +103,7 @@ struct Game {
     void updateBullets(float dt);
     void updateGrenades(float dt);
     void throwBossGrenade(const Body& b);
+    void throwWindowGrenade(const Body& b);
     void explodeGrenade(const Grenade& g);
     void updateWeapon(float dt, const Input& in);
     void updateParticles(float dt);
@@ -172,6 +173,7 @@ struct Game {
     void drawSpider(const Monster& m);
     void drawBatThug(const Monster& m);
     void drawPistolThug(const Monster& m);
+    void drawGrenadier(const Monster& m);
     void drawDoberman(const Monster& m);
     void drawBoss(const Monster& m);
     void drawBullets();

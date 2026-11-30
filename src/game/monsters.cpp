@@ -30,6 +30,34 @@ void Game::updateMonsters(float dt)
             continue;
         }
 
+        if (m.type == 5) {
+            // Метатель гранат не патрулирует: сидит в оконном проломе,
+            // поворачивается к Коляну и бросает гранаты, когда тот рядом.
+            b.vy = std::min(b.vy + GRAVITY * dt, MAX_FALL);
+            b.vx = 0.0f;
+            b.facing = (dxp >= 0.0f) ? 1 : -1;
+            m.anim += dt * 1.6f;
+            if (m.throwCd > 0.0f) m.throwCd -= dt;
+            bool inRange = state == ST_PLAY && player.invuln <= 0 &&
+                           std::fabs(dxp) <= GRENADIER_RANGE &&
+                           std::fabs(dyp) <= 240.0f;
+            if (inRange && m.throwCd <= 0.0f) {
+                throwWindowGrenade(b);
+                m.throwCd = GRENADIER_CD;
+                m.anim += 2.5f;
+            }
+            moveY(lvl, b, b.vy * dt);
+            if (state == ST_PLAY && player.invuln <= 0 &&
+                overlapRect(player.x + 1.0f, player.y + 3.0f,
+                            player.w - 2.0f, player.h - 4.0f,
+                            b.x + 1.0f, b.y + 1.0f,
+                            b.w - 2.0f, b.h - 2.0f)) {
+                killPlayer(DEATH_BAT);
+                break;
+            }
+            continue;
+        }
+
         if (m.type == 4) {
             // Босс не гонится за Коляном: он быстро патрулирует площадку
             // между бетонными блоками и правой стеной. Упёршись в блок,
@@ -270,6 +298,25 @@ void Game::throwBossGrenade(const Body& b)
     g.vx = clampf(dx * 1.10f, -340.0f, 340.0f);
     g.vy = -210.0f;
     g.fuse = 1.6f;
+    grenades.push_back(g);
+    spawnSparkle(g.x, g.y, 4, SDL_Color{255, 180, 90, 255});
+}
+
+void Game::throwWindowGrenade(const Body& b)
+{
+    // Граната летит по крутой дуге к ногам Коляна. Время подбираем так,
+    // чтобы с подоконника она не уходила в перекрытие верхнего этажа.
+    Grenade g;
+    g.x = b.x + b.w * 0.5f;
+    g.y = b.y + 8.0f;
+    float tx = player.x + player.w * 0.5f;
+    float ty = player.y + player.h - 2.0f;
+    const float flight = 0.85f;
+    g.vx = (tx - g.x) / flight;
+    g.vy = (ty - g.y - 0.5f * 700.0f * flight * flight) / flight;
+    g.vx = clampf(g.vx, -340.0f, 340.0f);
+    g.vy = clampf(g.vy, -420.0f, 80.0f);
+    g.fuse = flight + 0.25f;
     grenades.push_back(g);
     spawnSparkle(g.x, g.y, 4, SDL_Color{255, 180, 90, 255});
 }

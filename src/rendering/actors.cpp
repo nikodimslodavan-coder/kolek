@@ -11,6 +11,7 @@ void Game::drawMonsters()
         else if (m.type == 1) drawBatThug(m);
         else if (m.type == 2) drawPistolThug(m);
         else if (m.type == 4) drawBoss(m);
+        else if (m.type == 5) drawGrenadier(m);
         else drawDoberman(m);
     }
 }
@@ -250,6 +251,84 @@ void Game::drawPistolThug(const Monster& m)
 
     addLight((dir > 0) ? b.x + b.w + 8.0f : b.x - 8.0f, b.y + 9.0f,
              20.0f, SDL_Color{220, 150, 90, 255}, 22.0f);
+
+    if (m.hurtFlash > 0.0f) {
+        SDL_SetRenderDrawColor(ren, 255, 220, 220, 80);
+        SDL_Rect flash{x + 1, y + 1, w - 2, h - 2};
+        SDL_RenderFillRect(ren, &flash);
+    }
+}
+
+void Game::drawGrenadier(const Monster& m)
+{
+    const Body& b = m.b;
+    if (b.x + b.w < camX - 40.0f || b.x > camX + VIEW_W + 40.0f) return;
+    if (b.y + b.h < camY - 40.0f || b.y > camY + VIEW_H + 40.0f) return;
+
+    int x = sx(b.x);
+    int y = sy(b.y);
+    int w = static_cast<int>(std::lround(b.w));
+    int h = static_cast<int>(std::lround(b.h));
+    int dir = b.facing;
+
+    if (b.grounded) {
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 85);
+        SDL_Rect sh{x - 3, y + h - 1, w + 6, 2};
+        SDL_RenderFillRect(ren, &sh);
+    }
+
+    // Ноги в тёмных штанах — метатель стоит на подоконнике неподвижно.
+    fillW(b.x + 2.0f, b.y + 19.0f, 4.0f, 7.0f, SDL_Color{38, 36, 32, 255});
+    fillW(b.x + 8.0f, b.y + 19.0f, 4.0f, 7.0f, SDL_Color{30, 29, 26, 255});
+    fillW(b.x + 1.0f, b.y + 24.0f, 5.0f, 2.0f, SDL_Color{20, 19, 17, 255});
+    fillW(b.x + 8.0f, b.y + 24.0f, 5.0f, 2.0f, SDL_Color{18, 17, 15, 255});
+
+    // Стеганая куртка, ремень и патронная лента через плечо.
+    fillW(b.x + 1.0f, b.y + 7.0f, b.w - 2.0f, 13.0f,
+          SDL_Color{66, 60, 46, 255});
+    fillW(b.x + 1.0f, b.y + 7.0f, 3.0f, 13.0f, SDL_Color{46, 42, 34, 255});
+    fillW(b.x + 3.0f, b.y + 16.0f, b.w - 6.0f, 2.0f,
+          SDL_Color{34, 31, 25, 255});
+    fillW(b.x + 3.0f, b.y + 8.0f, 1.0f, 10.0f, SDL_Color{104, 82, 48, 255});
+
+    // Лицо, чёрная шапка и красный шарф.
+    fillW(b.x + 2.0f, b.y, 10.0f, 9.0f, SDL_Color{208, 162, 126, 255});
+    fillW(b.x + 2.0f, b.y + 6.0f, 10.0f, 3.0f, SDL_Color{182, 138, 106, 255});
+    fillW(b.x + 1.0f, b.y - 2.0f, 12.0f, 5.0f, SDL_Color{42, 39, 35, 255});
+    fillW(b.x + 2.0f, b.y + 2.0f, 10.0f, 1.0f, SDL_Color{62, 56, 48, 255});
+    float eyeX = (dir > 0) ? b.x + b.w - 4.0f : b.x + 2.0f;
+    fillW(eyeX, b.y + 3.0f, 2.0f, 2.0f, SDL_Color{26, 23, 20, 255});
+    fillW(b.x + 3.0f, b.y + 7.0f, 8.0f, 2.0f, SDL_Color{120, 48, 42, 255});
+
+    // Поднятая рука с гранатой.
+    float handX;
+    if (dir > 0) {
+        fillW(b.x + b.w - 3.0f, b.y + 9.0f, 5.0f, 3.0f,
+              SDL_Color{58, 53, 42, 255});
+        fillW(b.x + b.w + 1.0f, b.y + 2.0f, 4.0f, 5.0f,
+              SDL_Color{206, 160, 124, 255});
+        handX = b.x + b.w + 2.0f;
+    } else {
+        fillW(b.x - 2.0f, b.y + 9.0f, 5.0f, 3.0f,
+              SDL_Color{58, 53, 42, 255});
+        fillW(b.x - 5.0f, b.y + 2.0f, 4.0f, 5.0f,
+              SDL_Color{206, 160, 124, 255});
+        handX = b.x - 6.0f;
+    }
+    int gx = sx(handX + 2.0f);
+    int gy = sy(b.y - 3.0f);
+    fillCircle(gx, gy, 3, SDL_Color{48, 58, 34, 255});
+    fillCircle(gx, gy, 2, SDL_Color{72, 86, 50, 255});
+    fillW(handX + 1.0f, b.y - 6.0f, 2.0f, 1.0f,
+          SDL_Color{178, 168, 132, 255});
+    if (m.throwCd < 0.55f) {
+        // Фитиль уже зажжён — над гранатой вспыхивает искра.
+        fillW(handX + 2.0f, b.y - 7.0f, 1.0f, 1.0f,
+              SDL_Color{255, 214, 110, 240});
+    }
+
+    addLight(b.x + b.w * 0.5f, b.y + 8.0f, 24.0f,
+             SDL_Color{210, 160, 96, 255}, 16.0f);
 
     if (m.hurtFlash > 0.0f) {
         SDL_SetRenderDrawColor(ren, 255, 220, 220, 80);
