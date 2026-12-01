@@ -299,6 +299,16 @@ void Game::update(float dt, const Input& in)
     }
 
     updatePlayer(dt, in);
+
+    // На платформе заброшенного вокзала торчат шипы. Наступил — погиб.
+    if (levelIndex == 5 && player.invuln <= 0.0f &&
+        lvl.scanRect(player.x + 1.0f, player.y + 1.0f,
+                     player.w - 2.0f, player.h - 2.0f,
+                     [&](int tx, int ty) { return lvl.at(tx, ty) == '^'; })) {
+        player.invuln = 0;
+        killPlayer(DEATH_TRAP);
+    }
+
     updateWeapon(dt, in);
     updateMonsters(dt);
     updateBullets(dt);
@@ -306,8 +316,10 @@ void Game::update(float dt, const Input& in)
     checkPickups();
     checkDoor(dt);
 
-    // В вестибюле под полом — тёмная шахта: упал в пропасть, значит погиб.
-    if (levelIndex == 2 && player.y > (lvl.h - 4) * TILE) {
+    // В вестибюле под полом — тёмная шахта, а на вокзале под путями —
+    // глухой тоннель. Упал в пропасть, значит погиб.
+    if ((levelIndex == 2 || levelIndex == 5) &&
+        player.y > (lvl.h - 4) * TILE) {
         player.invuln = 0;
         killPlayer(DEATH_FALL);
     }

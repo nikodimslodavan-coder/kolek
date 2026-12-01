@@ -430,6 +430,26 @@ void Game::resetWorld(int index)
                     m.throwCd = rndf(rngState, 0.5f, 2.0f);
                 }
             }
+            // С шестого уровня все монстры злее и крупнее: +75% здоровья и
+            // +15% к габаритам. Рост считаем от ног, чтобы никто не повис в
+            // воздухе; паука подвешиваем за прежнюю верхнюю точку.
+            if (levelIndex >= 5) {
+                m.hp = m.maxHp = std::max(
+                    1, static_cast<int>(std::lround(m.hp * 1.75f)));
+                float oldW = m.b.w;
+                float feet = m.b.y + m.b.h;
+                m.b.w *= 1.15f;
+                m.b.h *= 1.15f;
+                m.b.x -= (m.b.w - oldW) * 0.5f;
+                if (m.type == 0) {
+                    m.ceilingY = m.b.y;
+                    m.webAnchorX = m.b.x + m.b.w * 0.5f;
+                    m.webAnchorY = m.b.y;
+                } else {
+                    m.b.y = feet - m.b.h;
+                }
+            }
+
             m.homeX = m.b.x;
             m.homeY = m.b.y;
             m.netId = ++netMonsterId;

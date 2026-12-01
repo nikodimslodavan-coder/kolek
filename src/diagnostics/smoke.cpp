@@ -1171,12 +1171,20 @@ void Game::runSmoke()
     state = ST_PLAY;
     bool bossPellets = false, jeepSlide = false, firstSlideDismissed = false;
     bool sawmillLoaded = false, sawmillSize = false, sawmillCups = false;
-    bool sawmillDoor = false, sawmillSpawn = false, sawmillWin = false;
+    bool sawmillDoor = false, sawmillSpawn = false, sawmillToStation = false;
     bool sawmillTwoFloors = false, grenadierStill = false;
     bool grenadierThrows = false;
+    bool stationLoaded = false, stationSize = false, stationTwoFloors = false;
+    bool stationTraps = false, stationPits = false, stationLadders = false;
+    bool stationMonstersOk = false, stationScaling = false;
+    bool stationTrapKill = false, stationFallKill = false, stationWin = false;
+    int stationTrapTiles = 0, stationPitTiles = 0, stationMonsterCount = 0;
+    int stationLadderTiles = 0;
+    int sawmillSlideState = 0;
     int sawmillMonsters = 0, sawmillSpiders = 0, sawmillGrenadiers = 0;
     int sawmillLadders = 0;
     float sawmillSpawnX = 0, sawmillSpawnY = 0;
+    int sawmillW = 0, sawmillH = 0;
     int bossIdx2 = -1;
     for (size_t i = 0; i < monsters.size(); ++i)
         if (monsters[i].type == 4) { bossIdx2 = static_cast<int>(i); break; }
@@ -1212,6 +1220,8 @@ void Game::runSmoke()
         sawmillLoaded = (firstSlideDismissed && state == ST_PLAY &&
                          levelIndex == 4);
         if (sawmillLoaded) {
+            sawmillW = lvl.w;
+            sawmillH = lvl.h;
             sawmillSize = (lvl.w == 100 && lvl.h == 22);
             // Кубки читаются сверху вниз: (63,6), (25,7), (44,13).
             sawmillCups = (static_cast<int>(cups.size()) == 3 &&
@@ -1270,7 +1280,7 @@ void Game::runSmoke()
                 player.invuln = 5.0f;
             }
 
-            // Собранные кубки открывают дверь в конце цеха — это финал игры.
+            // Собранные кубки открывают дверь в конце цеха — за ней вокзал.
             for (CupItem& c : cups) {
                 c.taken = true;
                 lvl.rows[c.ty][c.tx] = '.';
@@ -1282,7 +1292,130 @@ void Game::runSmoke()
             player.grounded = true;
             player.invuln = 5.0f;
             for (int i = 0; i < 240; ++i) update(1.0f / 120.0f, Input{});
-            sawmillWin = (state == ST_WIN);
+            sawmillToStation =
+                (state == ST_SLIDE && levelIndex == 4 &&
+                 static_cast<int>(slideTexts.size()) == 2 &&
+                 slideTexts[0] ==
+                     "НА ЛЕСОПИЛКЕ НАШЛАСЬ СТАРАЯ КВИТАНЦИЯ НА ПОЕЗД" &&
+                 slideTexts[1] == "ЛЁХА ЖДЁТ НА ЗАБРОШЕННОМ ВОКЗАЛЕ");
+            sawmillSlideState = state;
+            if (sawmillToStation) {
+                Input confirm;
+                confirm.confirm = true;
+                update(1.0f / 120.0f, confirm);
+                update(1.0f / 120.0f, confirm);
+                stationLoaded = (state == ST_PLAY && levelIndex == 5);
+            }
+
+            if (stationLoaded) {
+                stationSize = (lvl.w == 100 && lvl.h == 24);
+                stationTwoFloors =
+                    (lvl.at(50, 9) == '=' && lvl.at(50, 19) == '=');
+                for (int ty = 0; ty < lvl.h; ++ty)
+                    for (int tx = 0; tx < lvl.w; ++tx) {
+                        char c = lvl.at(tx, ty);
+                        if (c == '^') ++stationTrapTiles;
+                        if (c == 'L') ++stationLadderTiles;
+                        if (c == '.' && ty == 19) ++stationPitTiles;
+                    }
+                stationTraps = (stationTrapTiles >= 6);
+                stationPits = (stationPitTiles >= 10);
+                stationLadders = (stationLadderTiles == 20);
+
+                stationMonsterCount = static_cast<int>(monsters.size());
+                stationMonstersOk = (stationMonsterCount == 10);
+                stationScaling = stationMonstersOk;
+                for (const Monster& m : monsters) {
+                    int baseHp = (m.type == 0) ? 3
+                               : (m.type == 1) ? 4
+                               : (m.type == 2) ? 3
+                               : (m.type == 3) ? 2
+                               : (m.type == 4) ? BOSS_HP : 3;
+                    float baseW = (m.type == 0) ? 16.0f
+                                : (m.type == 3) ? 24.0f
+                                : (m.type == 4) ? BOSS_W : 14.0f;
+                    float baseH = (m.type == 0) ? 18.0f
+                                : (m.type == 3) ? 14.0f
+                                : (m.type == 4) ? BOSS_H : 26.0f;
+                    int wantHp = std::max(
+                        1, static_cast<int>(std::lround(baseHp * 1.75f)));
+                    if (m.hp != wantHp || m.maxHp != wantHp ||
+                        std::fabs(m.b.w - baseW * 1.15f) > 0.01f ||
+                        std::fabs(m.b.h - baseH * 1.15f) > 0.01f)
+                        stationScaling = false;
+                }
+
+                // Шипы на платформе убивают при касании.
+                int trapTx = -1, trapTy = -1;
+                for (int ty = 0; ty < lvl.h && trapTx < 0; ++ty)
+                    for (int tx = 0; tx < lvl.w; ++tx)
+                        if (lvl.at(tx, ty) == '^') {
+                            trapTx = tx;
+                            trapTy = ty;
+                            break;
+                        }
+                if (trapTx >= 0) {
+                    lives = START_LIVES;
+                    player = Body{};
+                    player.w = 10;
+                    player.h = PLAYER_H;
+                    player.facing = 1;
+                    player.x = trapTx * 16.0f + 3.0f;
+                    player.y = (trapTy + 1) * 16.0f - PLAYER_H;
+                    player.vx = player.vy = 0;
+                    player.grounded = true;
+                    player.invuln = 0;
+                    state = ST_PLAY;
+                    update(1.0f / 120.0f, Input{});
+                    stationTrapKill =
+                        (state == ST_DYING && deathCause == DEATH_TRAP);
+                }
+
+                // Провал между рельсами: падение в тоннель отнимает жизнь.
+                resetWorld(5);
+                state = ST_PLAY;
+                monsters.clear();
+                lives = START_LIVES;
+                int pitTx = -1;
+                for (int tx = 1; tx < lvl.w - 1; ++tx)
+                    if (lvl.at(tx, 19) == '.') {
+                        pitTx = tx;
+                        break;
+                    }
+                if (pitTx >= 0) {
+                    player = Body{};
+                    player.w = 10;
+                    player.h = PLAYER_H;
+                    player.facing = 1;
+                    player.x = pitTx * 16.0f + 3.0f;
+                    player.y = 18 * 16.0f;
+                    player.vx = player.vy = 0;
+                    player.grounded = false;
+                    player.invuln = 0;
+                    for (int i = 0; i < 120; ++i)
+                        update(1.0f / 120.0f, Input{});
+                    stationFallKill =
+                        (state == ST_DYING && deathCause == DEATH_FALL);
+                }
+
+                // Дверь в конце платформы — финал игры.
+                resetWorld(5);
+                state = ST_PLAY;
+                monsters.clear();
+                for (CupItem& c : cups) {
+                    c.taken = true;
+                    lvl.rows[c.ty][c.tx] = '.';
+                }
+                cupsGot = static_cast<int>(cups.size());
+                player.x = door.x + 8.0f;
+                player.y = door.y + door.h - PLAYER_H;
+                player.vx = player.vy = 0;
+                player.grounded = true;
+                player.invuln = 5.0f;
+                for (int i = 0; i < 240; ++i)
+                    update(1.0f / 120.0f, Input{});
+                stationWin = (state == ST_WIN);
+            }
         }
     }
     SDL_Log("bossfight: math=%d pellets=%d jeepslide=%d state=%d kills=%d",
@@ -1291,7 +1424,7 @@ void Game::runSmoke()
     SDL_Log("sawmill: loaded=%d size=%dx%d cups=%d door=%.0fx%.0f at %.0f,%.0f "
             "spawn=%.0f,%.0f monsters=%d spiders=%d grenadiers=%d floors=%d "
             "ladders=%d ok=%d",
-            sawmillLoaded ? 1 : 0, lvl.w, lvl.h,
+            sawmillLoaded ? 1 : 0, sawmillW, sawmillH,
             static_cast<int>(cups.size()), door.w, door.h, door.x, door.y,
             sawmillSpawnX, sawmillSpawnY, sawmillMonsters, sawmillSpiders,
             sawmillGrenadiers, sawmillTwoFloors ? 1 : 0, sawmillLadders,
@@ -1303,8 +1436,23 @@ void Game::runSmoke()
     SDL_Log("grenadier: still=%d throws=%d ok=%d",
             grenadierStill ? 1 : 0, grenadierThrows ? 1 : 0,
             (grenadierStill && grenadierThrows) ? 1 : 0);
-    SDL_Log("sawmilldoor: win=%d state=%d ok=%d",
-            sawmillWin ? 1 : 0, state, sawmillWin ? 1 : 0);
+    SDL_Log("sawmilldoor: slide=%d state=%d level=%d ok=%d",
+            sawmillToStation ? 1 : 0, sawmillSlideState, levelIndex,
+            sawmillToStation ? 1 : 0);
+    SDL_Log("station: loaded=%d size=%dx%d floors=%d traps=%d pits=%d "
+            "ladders=%d monsters=%d scaling=%d trapkill=%d fallkill=%d "
+            "win=%d ok=%d",
+            stationLoaded ? 1 : 0, lvl.w, lvl.h,
+            stationTwoFloors ? 1 : 0, stationTrapTiles, stationPitTiles,
+            stationLadderTiles, stationMonsterCount, stationScaling ? 1 : 0,
+            stationTrapKill ? 1 : 0, stationFallKill ? 1 : 0,
+            stationWin ? 1 : 0,
+            (stationLoaded && stationSize && stationTwoFloors && stationTraps &&
+             stationPits && stationLadders && stationMonstersOk &&
+             stationScaling && stationTrapKill && stationFallKill &&
+             stationWin)
+                ? 1
+                : 0);
 
     // 9. Лестницы второго уровня — тот же зигзаг из двух тайлов, что и в первом.
     bool level2Stairs = false;
@@ -1743,7 +1891,10 @@ void Game::runSmoke()
               sawmillSpawn && sawmillMonsters == 10 && sawmillSpiders == 0 &&
               sawmillGrenadiers == 3 && sawmillTwoFloors &&
               sawmillLadders == 20 && grenadierStill && grenadierThrows &&
-              sawmillWin &&
+              sawmillToStation && stationLoaded && stationSize &&
+              stationTwoFloors && stationTraps && stationPits &&
+              stationLadders && stationMonstersOk && stationScaling &&
+              stationTrapKill && stationFallKill && stationWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

@@ -476,8 +476,37 @@ void Game::makeScenarios()
     screenshot("shot_sawmill_door.bmp");
     SDL_RenderPresent(ren);
 
-    // 7 — победа на лесопилке
-    resetWorld(4);
+    // 6h — шестой уровень: заброшенный вокзал, верхняя платформа с шипами
+    resetWorld(5);
+    state = ST_PLAY;
+    player.x = 44 * 16.0f + 3.0f;
+    player.y = 9 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    takeCup(40, 8);
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_station.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6i — нижние пути: пропасти между рельсами и багаж на платформе
+    resetWorld(5);
+    state = ST_PLAY;
+    player.x = 37 * 16.0f + 3.0f;
+    player.y = 19 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_station_rails.bmp");
+    SDL_RenderPresent(ren);
+
+    // 7 — победа на заброшенном вокзале
+    resetWorld(5);
     monsters.clear();
     state = ST_WIN;
     kills = 12;

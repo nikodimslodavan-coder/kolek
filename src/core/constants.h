@@ -64,7 +64,7 @@ constexpr int AVATAR_COUNT = 6;
 constexpr int NET_MAX_PLAYERS = 4;
 enum DeathCause {
     DEATH_SPIDER = 0, DEATH_BAT = 1, DEATH_BULLET = 2, DEATH_DOBERMAN = 3,
-    DEATH_FALL = 4, DEATH_BOSS = 5, DEATH_GRENADE = 6
+    DEATH_FALL = 4, DEATH_BOSS = 5, DEATH_GRENADE = 6, DEATH_TRAP = 7
 };
 
 enum ExitAction { EXIT_NONE, EXIT_LEVEL, EXIT_GAME };

@@ -9,6 +9,7 @@ void Game::drawHUD()
 {
     const bool bossLevel = (levelIndex == 3);
     const bool sawmillLevel = (levelIndex == 4);
+    const bool stationLevel = (levelIndex == 5);
 
     if (bossLevel) {
         // На парковке вместо кубков — полоса здоровья босса.
@@ -130,8 +131,10 @@ void Game::drawHUD()
         ? "ПАРКОВКА"
         : sawmillLevel
               ? "ЛЕСОПИЛКА"
-              : "ЭТАЖ " + std::to_string(levelIndex + 1) + "/" +
-                    std::to_string(LEVEL_COUNT);
+              : stationLevel
+                    ? "ВОКЗАЛ"
+                    : "ЭТАЖ " + std::to_string(levelIndex + 1) + "/" +
+                          std::to_string(LEVEL_COUNT);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 13, floorText, 1,
                               SDL_Color{214, 204, 184, 220}, false);
 
@@ -657,11 +660,12 @@ void Game::drawLevelSelectScreen()
                               SDL_Color{150, 140, 128, 255});
 
     static const char* const levelNames[LEVEL_COUNT] = {
-        "ОСОБНЯК", "ТЕХЭТАЖ", "ВЕСТИБЮЛЬ", "ПАРКОВКА", "ЛЕСОПИЛКА"
+        "ОСОБНЯК", "ТЕХЭТАЖ", "ВЕСТИБЮЛЬ", "ПАРКОВКА", "ЛЕСОПИЛКА",
+        "ВОКЗАЛ"
     };
     for (int i = 0; i < LEVEL_COUNT; ++i) {
         bool sel = (i == levelSelectIndex);
-        int y = 72 + i * 26;
+        int y = 63 + i * 22;
 
         if (sel) {
             SDL_SetRenderDrawColor(ren, 30, 74, 88, 220);
@@ -706,13 +710,16 @@ void Game::drawWinScreen()
 
     const bool bossWin = (levelIndex == 3);
     const bool sawmillWin = (levelIndex == 4);
+    const bool stationWin = (levelIndex == 5);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 80,
-                              sawmillWin ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              stationWin ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              : sawmillWin ? "ЛЕСОПИЛКА ПРОЙДЕНА!"
                               : bossWin    ? "БОСС ПОВЕРЖЕН!"
                                            : "КОЛЯН ВЫБРАЛСЯ!", 3,
                               SDL_Color{255, 226, 140, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 124,
-                              sawmillWin ? "ЗАБРОШЕННАЯ ЛЕСОПИЛКА"
+                              stationWin ? "ЗАБРОШЕННЫЙ ВОКЗАЛ"
+                              : sawmillWin ? "ЗАБРОШЕННАЯ ЛЕСОПИЛКА"
                               : bossWin  ? "КОЛЯН УЕХАЛ НА ДЖИПЕ"
                                          : "ИЗ АПАРТАМЕНТОВ «ДАЙМОНД»", 2,
                               SDL_Color{230, 220, 200, 255});
@@ -737,7 +744,7 @@ void Game::drawDeathOverlay()
     const bool spider = (deathCause == DEATH_SPIDER);
     const bool bullet = (deathCause == DEATH_BULLET);
     const bool dog = (deathCause == DEATH_DOBERMAN);
-    const bool fall = (deathCause == DEATH_FALL);
+    const bool fall = (deathCause == DEATH_FALL || deathCause == DEATH_TRAP);
     const bool boss = (deathCause == DEATH_BOSS);
     const bool blast = boss || (deathCause == DEATH_GRENADE);
     float t = deathTimer;
@@ -1291,7 +1298,9 @@ void Game::drawGameOverScreen()
     pixfont::drawTextCentered(ren, VIEW_W / 2, 76, "ИГРА ОКОНЧЕНА", 3,
                               SDL_Color{232, 96, 92, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 120,
-                              "КОЛЯН ПОГИБ В АПАРТАМЕНТАХ «ДАЙМОНД»", 1,
+                              levelIndex == 5
+                                  ? "КОЛЯН ПОГИБ НА ЗАБРОШЕННОМ ВОКЗАЛЕ"
+                                  : "КОЛЯН ПОГИБ В АПАРТАМЕНТАХ «ДАЙМОНД»", 1,
                               SDL_Color{218, 200, 190, 255});
     const char* causeText =
         (deathCause == DEATH_SPIDER)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПАУК"
@@ -1299,6 +1308,7 @@ void Game::drawGameOverScreen()
         : (deathCause == DEATH_DOBERMAN) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ДОБЕРМАН"
         : (deathCause == DEATH_BOSS)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГИГАНТ С ПАРКОВКИ"
         : (deathCause == DEATH_GRENADE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГРАНАТА"
+        : (deathCause == DEATH_TRAP)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ШИПЫ НА ПЛАТФОРМЕ"
         : (deathCause == DEATH_FALL)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПАДЕНИЕ В ПРОПАСТЬ"
                                         : "ПОСЛЕДНЯЯ ПРИЧИНА: БРАТОК С БИТОЙ";
     SDL_Color causeCol =
@@ -1307,6 +1317,7 @@ void Game::drawGameOverScreen()
         : (deathCause == DEATH_DOBERMAN) ? SDL_Color{226, 90, 76, 255}
         : (deathCause == DEATH_BOSS)   ? SDL_Color{236, 118, 108, 255}
         : (deathCause == DEATH_GRENADE) ? SDL_Color{244, 168, 86, 255}
+        : (deathCause == DEATH_TRAP)   ? SDL_Color{196, 164, 112, 255}
         : (deathCause == DEATH_FALL)   ? SDL_Color{150, 136, 120, 255}
                                          : SDL_Color{206, 154, 96, 255};
     pixfont::drawTextCentered(ren, VIEW_W / 2, 138, causeText, 1, causeCol);
