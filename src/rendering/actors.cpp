@@ -588,6 +588,52 @@ void Game::drawGrenades()
     }
 }
 
+void Game::drawSuitcases()
+{
+    for (const Suitcase& s : suitcases) {
+        int x = sx(s.x);
+        int y = sy(s.y);
+        if (x < -24 || x > VIEW_W + 24 || y < -24 || y > VIEW_H + 24) continue;
+
+        int w = static_cast<int>(s.w);
+        int h = static_cast<int>(s.h);
+        int sway = static_cast<int>(std::sin(s.spin) * 1.5f);
+
+        // Тень на полу под летящим чемоданом.
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 46);
+        SDL_Rect sh{x - 2, y + h + 1, w + 4, 2};
+        SDL_RenderFillRect(ren, &sh);
+
+        // Потёртый фанерный чемодан с металлическими уголками.
+        SDL_SetRenderDrawColor(ren, 74, 52, 32, 255);
+        SDL_Rect body{x + sway, y, w, h};
+        SDL_RenderFillRect(ren, &body);
+        SDL_SetRenderDrawColor(ren, 108, 78, 48, 255);
+        SDL_Rect lid{x + sway, y, w, 3};
+        SDL_RenderFillRect(ren, &lid);
+        SDL_SetRenderDrawColor(ren, 142, 110, 68, 220);
+        SDL_Rect band{x + sway + 2, y + 4, w - 4, 1};
+        SDL_RenderFillRect(ren, &band);
+        SDL_SetRenderDrawColor(ren, 42, 30, 20, 255);
+        SDL_Rect edgeL{x + sway, y + 3, 2, h - 3};
+        SDL_Rect edgeR{x + sway + w - 2, y + 3, 2, h - 3};
+        SDL_RenderFillRect(ren, &edgeL);
+        SDL_RenderFillRect(ren, &edgeR);
+        SDL_SetRenderDrawColor(ren, 168, 160, 132, 220);
+        SDL_Rect cornerL{x + sway + 1, y + h - 3, 2, 2};
+        SDL_Rect cornerR{x + sway + w - 3, y + h - 3, 2, 2};
+        SDL_RenderFillRect(ren, &cornerL);
+        SDL_RenderFillRect(ren, &cornerR);
+        // Ручка.
+        SDL_SetRenderDrawColor(ren, 36, 26, 18, 255);
+        SDL_Rect handle{x + sway + w / 2 - 3, y - 2, 6, 2};
+        SDL_RenderFillRect(ren, &handle);
+        SDL_SetRenderDrawColor(ren, 148, 142, 118, 180);
+        SDL_Rect latch{x + sway + w / 2 - 1, y + 2, 2, 2};
+        SDL_RenderFillRect(ren, &latch);
+    }
+}
+
 void Game::drawGuy(const Body& b, const Palette& p, int avatar, bool remote,
                    float muzzleOverride)
 {

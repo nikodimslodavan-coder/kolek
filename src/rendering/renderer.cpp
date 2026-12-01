@@ -106,6 +106,7 @@ void Game::render()
     if (state != ST_WIN) {
         drawBullets();
         drawGrenades();
+        drawSuitcases();
         drawTracers();
         drawParticles();
     }

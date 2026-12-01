@@ -476,15 +476,23 @@ void Game::makeScenarios()
     screenshot("shot_sawmill_door.bmp");
     SDL_RenderPresent(ren);
 
-    // 6h — шестой уровень: заброшенный вокзал, верхняя платформа с шипами
+    // 6h — шестой уровень: заброшенный вокзал, платформа, пеньки и чемодан
     resetWorld(5);
     state = ST_PLAY;
-    player.x = 44 * 16.0f + 3.0f;
+    player.x = 39 * 16.0f + 3.0f;
     player.y = 9 * 16.0f - PLAYER_H;
     player.facing = 1;
     player.vx = player.vy = 0;
     player.grounded = true;
-    takeCup(40, 8);
+    takeCup(70, 8);
+    suitcases.clear();
+    {
+        Suitcase sc;
+        sc.x = player.x;
+        sc.y = 2 * 16.0f;
+        sc.vy = 110.0f;
+        suitcases.push_back(sc);
+    }
     snapCamera();
     introTimer = 20.0f;
     render();

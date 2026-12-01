@@ -44,7 +44,7 @@ struct Level {
     bool solid(int x, int y) const
     {
         char c = at(x, y);
-        return c == '#' || c == '=' || c == 't';
+        return c == '#' || c == '=' || c == 't' || c == 'u';
     }
 
     // Ступень-платформа: твёрдая только сверху (падение на неё).

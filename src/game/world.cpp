@@ -65,6 +65,9 @@ void Game::resetWorld(int index)
     std::vector<RectF> raised;
     for (int ty = 1; ty < lvl.h; ++ty) {
         for (int tx = 0; tx < lvl.w; ++tx) {
+            // На вокзале под провалами в путях — глухой тоннель: ни монстров,
+            // ни наград там быть не должно.
+            if (levelIndex == 5 && ty >= 19) continue;
             if (lvl.at(tx, ty) != '.') continue;
             if (!lvl.solid(tx, ty + 1)) continue;
             float jx = tx * 16.0f + 3.0f;
@@ -468,6 +471,8 @@ void Game::resetWorld(int index)
     tracers.clear();
     bullets.clear();
     grenades.clear();
+    suitcases.clear();
+    suitcaseTimer = 0;
     lights.clear();
     checkpoint = RectF{player.x, player.y, player.w, player.h};
     snapCamera();

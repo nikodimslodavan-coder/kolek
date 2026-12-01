@@ -744,7 +744,8 @@ void Game::drawDeathOverlay()
     const bool spider = (deathCause == DEATH_SPIDER);
     const bool bullet = (deathCause == DEATH_BULLET);
     const bool dog = (deathCause == DEATH_DOBERMAN);
-    const bool fall = (deathCause == DEATH_FALL || deathCause == DEATH_TRAP);
+    const bool fall = (deathCause == DEATH_FALL);
+    const bool suitcase = (deathCause == DEATH_SUITCASE);
     const bool boss = (deathCause == DEATH_BOSS);
     const bool blast = boss || (deathCause == DEATH_GRENADE);
     float t = deathTimer;
@@ -765,6 +766,7 @@ void Game::drawDeathOverlay()
                             : (deathCause == DEATH_GRENADE)
                                   ? SDL_Color{214, 132, 58, 255}
                             : fall ? SDL_Color{132, 118, 104, 255}
+                            : suitcase ? SDL_Color{176, 136, 78, 255}
                                   : SDL_Color{168, 112, 62, 255};
     SDL_SetRenderDrawColor(ren, edge.r, edge.g, edge.b, 255);
     SDL_RenderDrawRect(ren, &panel);
@@ -1002,6 +1004,63 @@ void Game::drawDeathOverlay()
         if (t > 1.05f) {
             box(cx - 12, cy + 36, 24, 3, SDL_Color{150, 44, 50, 220});
             box(cx - 4, cy + 34, 8, 2, SDL_Color{182, 60, 62, 200});
+        }
+    } else if (suitcase) {
+        // С потолка падает забытый чемодан и придавливает Коляна.
+        int px = panel.x + 20;
+        int floorY = panel.y + 90;
+        float hitT = 0.58f;
+        float drop = clampf(t / hitT, 0.0f, 1.0f);
+        bool hit = (t >= hitT);
+        int headDrop = hit ? 9 : 0;
+
+        box(panel.x + 6, floorY, 88, 3, SDL_Color{52, 44, 36, 255});
+        box(panel.x + 12, floorY + 3, 76, 2, SDL_Color{30, 25, 22, 255});
+
+        // ноги и ботинки
+        box(px + 12, floorY - 22, 10, 22, SDL_Color{40, 52, 74, 255});
+        box(px + 30, floorY - 22, 10, 22, SDL_Color{40, 52, 74, 255});
+        box(px + 8, floorY - 4, 16, 4, SDL_Color{30, 24, 24, 255});
+        box(px + 28, floorY - 4, 16, 4, SDL_Color{30, 24, 24, 255});
+        // куртка
+        box(px + 8, floorY - 48, 36, 27, SDL_Color{52, 84, 148, 255});
+        box(px + 8, floorY - 48, 36, 4, SDL_Color{190, 58, 62, 255});
+        // голова и волосы
+        box(px + 12, floorY - 74 + headDrop, 28, 26, SDL_Color{238, 190, 150, 255});
+        box(px + 10, floorY - 78 + headDrop, 32, 9, SDL_Color{62, 40, 30, 255});
+        box(px + 10, floorY - 58 + headDrop, 32, 3, SDL_Color{62, 40, 30, 255});
+        box(px + 17, floorY - 64 + headDrop, 5, 5, SDL_Color{248, 246, 240, 255});
+        box(px + 29, floorY - 64 + headDrop, 5, 5, SDL_Color{248, 246, 240, 255});
+
+        // чемодан: летит сверху, после удара лежит на голове
+        int cw = 34, ch = 20;
+        int startY = panel.y - ch - 2;
+        int restY = floorY - 74 + headDrop - ch;
+        int cy = startY + static_cast<int>((restY - startY) * drop);
+        if (hit) {
+            int bounce = static_cast<int>(std::sin((t - hitT) * 24.0f) * 2.0f);
+            cy = restY + bounce;
+        }
+        int cx = px + 9;
+        box(cx, cy, cw, ch, SDL_Color{96, 66, 40, 255});
+        box(cx, cy, cw, 5, SDL_Color{132, 94, 56, 255});
+        box(cx + 3, cy + 7, cw - 6, 2, SDL_Color{160, 124, 78, 220});
+        box(cx + 6, cy - 4, 8, 4, SDL_Color{58, 42, 28, 255});
+        box(cx + 6, cy - 4, 2, 4, SDL_Color{142, 140, 124, 255});
+        box(cx, cy + 4, 3, ch - 4, SDL_Color{58, 42, 28, 255});
+        box(cx + cw - 3, cy + 4, 3, ch - 4, SDL_Color{58, 42, 28, 255});
+        box(cx + 2, cy + 2, 3, 2, SDL_Color{188, 184, 158, 255});
+        box(cx + cw - 5, cy + 2, 3, 2, SDL_Color{188, 184, 158, 255});
+
+        if (hit) {
+            int blood = static_cast<int>(clampf((t - hitT) / 0.18f, 0.0f, 1.0f));
+            for (int i = 0; i < 4; ++i) {
+                int dx = px + 6 + i * 8;
+                box(dx, floorY - 74 + headDrop + 2, 2, 3 + blood * 3,
+                    SDL_Color{150, 28, 38, 220});
+            }
+            box(px + 4, floorY - 48, 3, 10, SDL_Color{130, 24, 34, 180});
+            box(px + 44, floorY - 48, 3, 8, SDL_Color{130, 24, 34, 180});
         }
     } else if (deathCause == DEATH_BAT || blast) {
         // Смерть от братка с битой, гиганта на парковке или взрыва гранаты:
@@ -1308,7 +1367,7 @@ void Game::drawGameOverScreen()
         : (deathCause == DEATH_DOBERMAN) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ДОБЕРМАН"
         : (deathCause == DEATH_BOSS)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГИГАНТ С ПАРКОВКИ"
         : (deathCause == DEATH_GRENADE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГРАНАТА"
-        : (deathCause == DEATH_TRAP)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ШИПЫ НА ПЛАТФОРМЕ"
+        : (deathCause == DEATH_SUITCASE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЧЕМОДАН С ПОТОЛКА"
         : (deathCause == DEATH_FALL)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПАДЕНИЕ В ПРОПАСТЬ"
                                         : "ПОСЛЕДНЯЯ ПРИЧИНА: БРАТОК С БИТОЙ";
     SDL_Color causeCol =
@@ -1317,7 +1376,7 @@ void Game::drawGameOverScreen()
         : (deathCause == DEATH_DOBERMAN) ? SDL_Color{226, 90, 76, 255}
         : (deathCause == DEATH_BOSS)   ? SDL_Color{236, 118, 108, 255}
         : (deathCause == DEATH_GRENADE) ? SDL_Color{244, 168, 86, 255}
-        : (deathCause == DEATH_TRAP)   ? SDL_Color{196, 164, 112, 255}
+        : (deathCause == DEATH_SUITCASE) ? SDL_Color{196, 164, 112, 255}
         : (deathCause == DEATH_FALL)   ? SDL_Color{150, 136, 120, 255}
                                          : SDL_Color{206, 154, 96, 255};
     pixfont::drawTextCentered(ren, VIEW_W / 2, 138, causeText, 1, causeCol);

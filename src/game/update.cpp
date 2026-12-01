@@ -299,20 +299,11 @@ void Game::update(float dt, const Input& in)
     }
 
     updatePlayer(dt, in);
-
-    // На платформе заброшенного вокзала торчат шипы. Наступил — погиб.
-    if (levelIndex == 5 && player.invuln <= 0.0f &&
-        lvl.scanRect(player.x + 1.0f, player.y + 1.0f,
-                     player.w - 2.0f, player.h - 2.0f,
-                     [&](int tx, int ty) { return lvl.at(tx, ty) == '^'; })) {
-        player.invuln = 0;
-        killPlayer(DEATH_TRAP);
-    }
-
     updateWeapon(dt, in);
     updateMonsters(dt);
     updateBullets(dt);
     updateGrenades(dt);
+    updateSuitcases(dt);
     checkPickups();
     checkDoor(dt);
 
@@ -336,6 +327,70 @@ void Game::update(float dt, const Input& in)
     }
 
     introTimer += dt;
+}
+
+void Game::spawnFallingSuitcase()
+{
+    Suitcase s;
+    s.w = 13.0f;
+    s.h = 10.0f;
+    float cx = player.x + player.w * 0.5f;
+    s.x = clampf(cx - s.w * 0.5f, TILE + 2.0f,
+                 (lvl.w - 2) * TILE - s.w);
+    // На платформе чемодан летит от потолка зала, на путях — из-под
+    // платформы, чтобы не застревать в её бетонном полу.
+    bool onPlatform = (player.y + player.h) <= 9 * TILE + 4.0f;
+    s.y = onPlatform ? 16.0f : 10 * TILE + 1.0f;
+    // Не появляемся прямо внутри Коляна, если он на лестнице.
+    if (overlapRect(s.x, s.y, s.w, s.h, player.x, player.y,
+                    player.w, player.h)) {
+        s.x += (player.facing >= 0) ? -34.0f : 34.0f;
+        s.x = clampf(s.x, TILE + 2.0f, (lvl.w - 2) * TILE - s.w);
+    }
+    s.vy = 30.0f;
+    suitcases.push_back(s);
+}
+
+void Game::updateSuitcases(float dt)
+{
+    if (levelIndex == 5 && state == ST_PLAY) {
+        suitcaseTimer += dt;
+        while (suitcaseTimer >= 4.0f) {
+            suitcaseTimer -= 4.0f;
+            spawnFallingSuitcase();
+        }
+    }
+
+    for (size_t i = 0; i < suitcases.size();) {
+        Suitcase& s = suitcases[i];
+        s.vy = std::min(s.vy + GRAVITY * 0.9f * dt, 640.0f);
+        s.y += s.vy * dt;
+        s.spin += dt * 7.0f;
+
+        bool landed = lvl.solidRect(s.x + 2.0f, s.y + s.h,
+                                    s.w - 4.0f, 1.5f) ||
+                      lvl.stepRect(s.x + 2.0f, s.y + s.h,
+                                   s.w - 4.0f, 1.5f);
+
+        if (state == ST_PLAY && player.invuln <= 0.0f &&
+            overlapRect(player.x + 1.0f, player.y + 3.0f,
+                        player.w - 2.0f, player.h - 5.0f,
+                        s.x + 1.0f, s.y + 1.0f,
+                        s.w - 2.0f, s.h - 1.0f)) {
+            player.invuln = 0.0f;
+            killPlayer(DEATH_SUITCASE);
+            suitcases.erase(suitcases.begin() + static_cast<long>(i));
+            break;
+        }
+
+        if (landed || s.y > lvl.h * TILE) {
+            spawnDust(s.x + s.w * 0.5f, s.y + s.h, 8,
+                      SDL_Color{186, 158, 118, 190});
+            suitcases.erase(suitcases.begin() + static_cast<long>(i));
+            continue;
+        }
+        ++i;
+    }
 }
 
 } // namespace kolek

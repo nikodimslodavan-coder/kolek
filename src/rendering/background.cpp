@@ -963,9 +963,9 @@ void Game::drawTiles()
                 case '#': drawBrick(x, y, tx, ty); break;
                 case '=': drawFloorTile(x, y, tx, ty); break;
                 case 't': drawTableTile(x, y, tx, ty); break;
+                case 'u': drawStumpTile(x, y, tx, ty); break;
                 case 'S': drawStepTile(x, y, tx, ty); break;
                 case 'L': drawLadder(x, y); break;
-                case '^': drawTrapTile(x, y, tx, ty); break;
                 case '.': drawPitTile(x, y, tx, ty); break;
                 default: break;
             }
@@ -1500,6 +1500,60 @@ void Game::drawTableTile(int x, int y, int tx, int ty)
     SDL_RenderFillRect(ren, &grain);
 }
 
+void Game::drawStumpTile(int x, int y, int tx, int ty)
+{
+    const bool top = (lvl.at(tx, ty - 1) != 'u');
+    const bool bottom = (lvl.at(tx, ty + 1) != 'u');
+    const uint32_t sh = hash2(tx, ty);
+
+    // Старый пень: тёмная кора с трещинами и светлый спил сверху.
+    SDL_SetRenderDrawColor(ren, 84, 58, 36, 255);
+    SDL_Rect trunk{x, y, 16, 16};
+    SDL_RenderFillRect(ren, &trunk);
+
+    SDL_SetRenderDrawColor(ren, 58, 40, 26, 255);
+    SDL_RenderDrawLine(ren, x + 2, y, x + 2, y + 15);
+    SDL_RenderDrawLine(ren, x + 6, y + 1, x + 6, y + 15);
+    SDL_RenderDrawLine(ren, x + 11, y, x + 11, y + 15);
+    SDL_RenderDrawLine(ren, x + 14, y + 2, x + 14, y + 15);
+
+    SDL_SetRenderDrawColor(ren, 108, 78, 48, 120);
+    for (int i = 0; i < 3; ++i) {
+        int gy = y + 3 + static_cast<int>((sh >> (i * 4)) % 10);
+        SDL_Rect grain{x + 1 + static_cast<int>((sh >> (i * 3)) % 3), gy, 5, 1};
+        SDL_RenderFillRect(ren, &grain);
+    }
+
+    if (top) {
+        // Спил с годовыми кольцами.
+        SDL_SetRenderDrawColor(ren, 156, 118, 72, 255);
+        SDL_Rect cut{x + 1, y + 1, 14, 5};
+        SDL_RenderFillRect(ren, &cut);
+        SDL_SetRenderDrawColor(ren, 188, 148, 94, 255);
+        SDL_Rect cutLight{x + 3, y + 2, 10, 2};
+        SDL_RenderFillRect(ren, &cutLight);
+        SDL_SetRenderDrawColor(ren, 108, 76, 44, 220);
+        SDL_Rect ring{x + 5, y + 2, 6, 3};
+        SDL_RenderDrawRect(ren, &ring);
+        fillCircle(x + 8, y + 3, 1, SDL_Color{74, 50, 30, 255});
+        // Мох по краю.
+        SDL_SetRenderDrawColor(ren, 72, 96, 52, 180);
+        SDL_Rect moss{x + 2, y + 5, 4, 1};
+        SDL_RenderFillRect(ren, &moss);
+    }
+
+    if (bottom) {
+        SDL_SetRenderDrawColor(ren, 46, 32, 22, 255);
+        SDL_Rect root{x, y + 13, 16, 3};
+        SDL_RenderFillRect(ren, &root);
+        SDL_SetRenderDrawColor(ren, 64, 44, 28, 200);
+        SDL_Rect rootL{x + 1, y + 15, 5, 1};
+        SDL_Rect rootR{x + 10, y + 15, 5, 1};
+        SDL_RenderFillRect(ren, &rootL);
+        SDL_RenderFillRect(ren, &rootR);
+    }
+}
+
 void Game::drawStepTile(int x, int y, int tx, int ty)
 {
     (void)ty;
@@ -1870,39 +1924,6 @@ void Game::drawPitTile(int x, int y, int tx, int ty)
         SDL_RenderFillRect(ren, &e);
         SDL_RenderFillRect(ren, &e2);
     }
-}
-
-void Game::drawTrapTile(int x, int y, int tx, int ty)
-{
-    (void)tx;
-    (void)ty;
-    // Ржавая пластина с шипами: стоит на платформе, шипы смотрят вверх.
-    SDL_SetRenderDrawColor(ren, 38, 34, 30, 255);
-    SDL_Rect plate{x, y + 11, 16, 5};
-    SDL_RenderFillRect(ren, &plate);
-    SDL_SetRenderDrawColor(ren, 92, 84, 70, 255);
-    SDL_Rect rim{x, y + 11, 16, 1};
-    SDL_RenderFillRect(ren, &rim);
-    SDL_SetRenderDrawColor(ren, 58, 50, 40, 255);
-    SDL_Rect shadow{x, y + 15, 16, 1};
-    SDL_RenderFillRect(ren, &shadow);
-
-    for (int i = 0; i < 5; ++i) {
-        int bx = x + 1 + i * 3;
-        fillTriangle(bx, y + 13, bx + 3, y + 13, bx + 1, y + 2,
-                     SDL_Color{148, 142, 126, 255});
-        fillTriangle(bx + 1, y + 13, bx + 3, y + 13, bx + 2, y + 5,
-                     SDL_Color{92, 86, 74, 255});
-        fillW(static_cast<float>(bx + 1), static_cast<float>(y + 2), 1.0f, 1.0f,
-              SDL_Color{214, 208, 184, 220});
-    }
-
-    // Ржавые потёки и старая кровь на остриях.
-    SDL_SetRenderDrawColor(ren, 116, 66, 38, 180);
-    SDL_RenderDrawLine(ren, x + 3, y + 10, x + 3, y + 13);
-    SDL_RenderDrawLine(ren, x + 12, y + 9, x + 12, y + 12);
-    fillW(static_cast<float>(x + 6), static_cast<float>(y + 6), 1.0f, 1.0f,
-          SDL_Color{112, 30, 30, 180});
 }
 
 void Game::drawRugs()

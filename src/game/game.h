@@ -61,6 +61,7 @@ struct Game {
     std::vector<Tracer> tracers;
     std::vector<Bullet> bullets;
     std::vector<Grenade> grenades;
+    std::vector<Suitcase> suitcases;
     std::vector<Light> lights;
     std::vector<Monster> monsters;
 
@@ -106,6 +107,7 @@ struct Game {
     bool jumpEdge = false;
 
     float camX = 0, camY = 0, timeSec = 0;
+    float suitcaseTimer = 0;      // вокзал: пауза до следующего чемодана
     float shake = 0, hurtFlash = 0, winDelay = 0;
     float introTimer = 0, titleBlink = 0;
     float shakeX = 0, shakeY = 0;
@@ -155,6 +157,8 @@ struct Game {
     void updateSpider(Monster& m, float dt, float dxp);
     void updateBullets(float dt);
     void updateGrenades(float dt);
+    void updateSuitcases(float dt);
+    void spawnFallingSuitcase();
     void throwBossGrenade(const Body& b);
     void throwWindowGrenade(const Body& b);
     void explodeGrenade(const Grenade& g);
@@ -239,10 +243,10 @@ struct Game {
     void drawBrick(int x, int y, int tx, int ty);
     void drawFloorTile(int x, int y, int tx, int ty);
     void drawTableTile(int x, int y, int tx, int ty);
+    void drawStumpTile(int x, int y, int tx, int ty);
     void drawStepTile(int x, int y, int tx, int ty);
     void drawLadder(int x, int y);
     void drawPitTile(int x, int y, int tx, int ty);
-    void drawTrapTile(int x, int y, int tx, int ty);
     void drawRugs();
     void drawDecor();
     void drawWindow(int wx, int wy);
@@ -274,6 +278,7 @@ struct Game {
     void drawBoss(const Monster& m);
     void drawBullets();
     void drawGrenades();
+    void drawSuitcases();
     void drawGuy(const Body& b, const Palette& p, int avatar = 0,
                  bool remote = false, float muzzleOverride = -1.0f);
     void drawParticles();

@@ -259,7 +259,7 @@ void Game::killPlayer(int cause)
     hurtFlash = 0.9f;
     SDL_Color blood = (cause == DEATH_DOBERMAN) ? SDL_Color{130, 26, 32, 255}
                     : (cause == DEATH_GRENADE)  ? SDL_Color{180, 120, 70, 255}
-                    : (cause == DEATH_TRAP)     ? SDL_Color{148, 62, 44, 255}
+                    : (cause == DEATH_SUITCASE) ? SDL_Color{148, 104, 66, 255}
                     : (cause == DEATH_FALL)     ? SDL_Color{120, 108, 96, 255}
                                                 : SDL_Color{210, 70, 70, 255};
     spawnSparkle(player.x + player.w * 0.5f, player.y + player.h * 0.5f, 22, blood);

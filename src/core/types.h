@@ -82,6 +82,14 @@ struct Grenade {
     bool  exploded = false;
 };
 
+// Чемодан, падающий с потолка вокзала: сбивает Коляна и разбивается о пол.
+struct Suitcase {
+    float x = 0, y = 0;
+    float w = 13, h = 10;
+    float vy = 0;
+    float spin = 0;
+};
+
 // Кубок-трофей: три штуки открывают парадную дверь, каждый даёт 1000 очков.
 struct CupItem {
     int  tx = 0, ty = 0;
