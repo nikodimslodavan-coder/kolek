@@ -329,24 +329,34 @@ void Game::update(float dt, const Input& in)
     introTimer += dt;
 }
 
+namespace {
+// Чемоданы падают только в этих точках вокзала, а не над Коляном.
+// Восемь мест на платформе и три — на путях.
+const int kPlatformSuitcaseTiles[] = { 26, 36, 52, 66, 80, 96, 108, 134 };
+const int kRailSuitcaseTiles[] = { 40, 76, 112 };
+} // namespace
+
 void Game::spawnFallingSuitcase()
 {
     Suitcase s;
     s.w = 13.0f;
     s.h = 10.0f;
-    float cx = player.x + player.w * 0.5f;
-    s.x = clampf(cx - s.w * 0.5f, TILE + 2.0f,
-                 (lvl.w - 2) * TILE - s.w);
+
+    bool onPlatform = (player.y + player.h) <= 9 * TILE + 4.0f;
+    const int* spots = onPlatform ? kPlatformSuitcaseTiles
+                                  : kRailSuitcaseTiles;
+    const int count = onPlatform
+        ? static_cast<int>(sizeof(kPlatformSuitcaseTiles) /
+                           sizeof(kPlatformSuitcaseTiles[0]))
+        : static_cast<int>(sizeof(kRailSuitcaseTiles) /
+                           sizeof(kRailSuitcaseTiles[0]));
+    int tx = spots[suitcaseSpot % count];
+    ++suitcaseSpot;
+
+    s.x = tx * 16.0f + (16.0f - s.w) * 0.5f;
     // На платформе чемодан летит от потолка зала, на путях — из-под
     // платформы, чтобы не застревать в её бетонном полу.
-    bool onPlatform = (player.y + player.h) <= 9 * TILE + 4.0f;
     s.y = onPlatform ? 16.0f : 10 * TILE + 1.0f;
-    // Не появляемся прямо внутри Коляна, если он на лестнице.
-    if (overlapRect(s.x, s.y, s.w, s.h, player.x, player.y,
-                    player.w, player.h)) {
-        s.x += (player.facing >= 0) ? -34.0f : 34.0f;
-        s.x = clampf(s.x, TILE + 2.0f, (lvl.w - 2) * TILE - s.w);
-    }
     s.vy = 30.0f;
     suitcases.push_back(s);
 }

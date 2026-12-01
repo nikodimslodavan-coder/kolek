@@ -473,6 +473,7 @@ void Game::resetWorld(int index)
     grenades.clear();
     suitcases.clear();
     suitcaseTimer = 0;
+    suitcaseSpot = 0;
     lights.clear();
     checkpoint = RectF{player.x, player.y, player.w, player.h};
     snapCamera();

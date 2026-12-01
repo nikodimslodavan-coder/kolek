@@ -108,6 +108,7 @@ struct Game {
 
     float camX = 0, camY = 0, timeSec = 0;
     float suitcaseTimer = 0;      // вокзал: пауза до следующего чемодана
+    int suitcaseSpot = 0;         // вокзал: следующая точка падения чемодана
     float shake = 0, hurtFlash = 0, winDelay = 0;
     float introTimer = 0, titleBlink = 0;
     float shakeX = 0, shakeY = 0;

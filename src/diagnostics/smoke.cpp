@@ -1179,6 +1179,7 @@ void Game::runSmoke()
     bool stationMonstersOk = false, stationScaling = false;
     bool stationUnderPitClear = false, stationNoLaddersOrTraps = false;
     bool stationSuitcaseSpawn = false, stationSuitcaseKill = false;
+    bool stationSuitcaseFixed = false;
     bool stationFallKill = false, stationWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
@@ -1383,12 +1384,22 @@ void Game::runSmoke()
                 player.vx = player.vy = 0;
                 player.grounded = true;
                 player.invuln = 10.0f;
-                for (int i = 0; i < 600; ++i) {
+                float firstSuitcaseX = -1.0f;
+                for (int i = 0; i < 490; ++i) {
                     update(1.0f / 120.0f, Input{});
-                    if (!suitcases.empty()) stationSuitcaseSpawn = true;
+                    if (!suitcases.empty()) {
+                        stationSuitcaseSpawn = true;
+                        if (firstSuitcaseX < 0.0f)
+                            firstSuitcaseX = suitcases[0].x;
+                    }
                 }
+                // Чемодан падает в заранее заданной точке (первая — тайл 26),
+                // а не над Коляном на тайле 60.
+                stationSuitcaseFixed =
+                    (std::fabs(firstSuitcaseX - (26 * 16.0f + 1.5f)) < 0.5f);
 
-                // Без неуязвимости тот же чемодан убивает при касании.
+                // Без неуязвимости тот же чемодан убивает при касании:
+                // встаём прямо под первую точку падения.
                 resetWorld(5);
                 state = ST_PLAY;
                 monsters.clear();
@@ -1397,7 +1408,7 @@ void Game::runSmoke()
                 player.w = 10;
                 player.h = PLAYER_H;
                 player.facing = 1;
-                player.x = 60 * 16.0f + 3.0f;
+                player.x = 26 * 16.0f + 3.0f;
                 player.y = 9 * 16.0f - PLAYER_H;
                 player.vx = player.vy = 0;
                 player.grounded = true;
@@ -1479,18 +1490,21 @@ void Game::runSmoke()
             sawmillToStation ? 1 : 0);
     SDL_Log("station: loaded=%d size=%dx%d floors=%d pits=%d stairs=%d "
             "stumps=%d monsters=%d scaling=%d clean=%d notraps=%d "
-            "suitcase=%d suitcasekill=%d fallkill=%d win=%d ok=%d",
+            "suitcase=%d suitcasefixed=%d suitcasekill=%d fallkill=%d "
+            "win=%d ok=%d",
             stationLoaded ? 1 : 0, lvl.w, lvl.h,
             stationTwoFloors ? 1 : 0, stationPitTiles, stationStairTiles,
             stationStumpTiles, stationMonsterCount, stationScaling ? 1 : 0,
             stationUnderPitClear ? 1 : 0, stationNoLaddersOrTraps ? 1 : 0,
-            stationSuitcaseSpawn ? 1 : 0, stationSuitcaseKill ? 1 : 0,
+            stationSuitcaseSpawn ? 1 : 0, stationSuitcaseFixed ? 1 : 0,
+            stationSuitcaseKill ? 1 : 0,
             stationFallKill ? 1 : 0, stationWin ? 1 : 0,
             (stationLoaded && stationSize && stationTwoFloors &&
              stationPits && stationStairs && stationStumps &&
              stationMonstersOk && stationScaling && stationUnderPitClear &&
              stationNoLaddersOrTraps && stationSuitcaseSpawn &&
-             stationSuitcaseKill && stationFallKill && stationWin)
+             stationSuitcaseFixed && stationSuitcaseKill &&
+             stationFallKill && stationWin)
                 ? 1
                 : 0);
 
@@ -1936,7 +1950,8 @@ void Game::runSmoke()
               stationTwoFloors && stationPits && stationStairs &&
               stationStumps && stationMonstersOk && stationScaling &&
               stationUnderPitClear && stationNoLaddersOrTraps &&
-              stationSuitcaseSpawn && stationSuitcaseKill &&
+              stationSuitcaseSpawn && stationSuitcaseFixed &&
+              stationSuitcaseKill &&
               stationFallKill && stationWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");

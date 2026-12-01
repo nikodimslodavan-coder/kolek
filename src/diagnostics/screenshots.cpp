@@ -488,7 +488,7 @@ void Game::makeScenarios()
     suitcases.clear();
     {
         Suitcase sc;
-        sc.x = player.x;
+        sc.x = 36 * 16.0f + 1.5f;
         sc.y = 2 * 16.0f;
         sc.vy = 110.0f;
         suitcases.push_back(sc);
@@ -574,6 +574,13 @@ void Game::makeScenarios()
     deathTimer = 1.65f;
     render();
     screenshot("shot_death_dog.bmp");
+    SDL_RenderPresent(ren);
+
+    // 8e — чемодан встаёт на место головы, куртка краснеет от крови
+    deathCause = DEATH_SUITCASE;
+    deathTimer = 1.15f;
+    render();
+    screenshot("shot_death_suitcase.bmp");
     SDL_RenderPresent(ren);
 
     // 9 — экран поражения
