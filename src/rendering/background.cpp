@@ -1084,9 +1084,11 @@ void Game::drawBrick(int x, int y, int tx, int ty)
             SDL_Rect grime{x + 2 + static_cast<int>(bh % 8), y + 3, 4, 7};
             SDL_RenderFillRect(ren, &grime);
         }
-        if ((bh >> 9) % 5 == 0)
-            fillW(x + 3.0f, y + 6.0f + static_cast<float>(bh % 5), 6.0f, 1.0f,
-                  SDL_Color{92, 96, 78, 90});
+        if ((bh >> 9) % 5 == 0) {
+            SDL_SetRenderDrawColor(ren, 92, 96, 78, 90);
+            SDL_Rect sp{x + 3, y + 6 + static_cast<int>(bh % 5), 6, 1};
+            SDL_RenderFillRect(ren, &sp);
+        }
         return;
     }
 
@@ -1202,9 +1204,11 @@ void Game::drawFloorTile(int x, int y, int tx, int ty)
             SDL_Rect seam{x + 4 + static_cast<int>(fh % 7), y + 5, 1, 10};
             SDL_RenderFillRect(ren, &seam);
         }
-        if ((fh >> 9) % 5 == 0)
-            fillW(x + 2.0f + static_cast<float>(fh % 10), y + 9.0f,
-                  3.0f, 1.0f, SDL_Color{128, 104, 70, 150});
+        if ((fh >> 9) % 5 == 0) {
+            SDL_SetRenderDrawColor(ren, 128, 104, 70, 150);
+            SDL_Rect sp{x + 2 + static_cast<int>(fh % 10), y + 9, 3, 1};
+            SDL_RenderFillRect(ren, &sp);
+        }
         return;
     }
 
@@ -1237,11 +1241,12 @@ void Game::drawFloorTile(int x, int y, int tx, int ty)
             SDL_SetRenderDrawColor(ren, 50 + fv, 49 + fv, 48 + fv / 2, 255);
             SDL_Rect pr{x, y, 16, 16};
             SDL_RenderFillRect(ren, &pr);
+            SDL_SetRenderDrawColor(ren, 72, 70, 66, 180);
             for (int g = 0; g < 5; ++g) {
                 int gx = static_cast<int>(x + (fh >> (g * 4)) % 14);
                 int gy = y + 2 + static_cast<int>((fh >> (g * 3 + 1)) % 12);
-                fillW(static_cast<float>(gx), static_cast<float>(gy), 2.0f, 1.0f,
-                      SDL_Color{72, 70, 66, 180});
+                SDL_Rect gravel{gx, gy, 2, 1};
+                SDL_RenderFillRect(ren, &gravel);
             }
             // Шпалы.
             for (int sx0 = 0; sx0 < 16; sx0 += 8) {
@@ -1857,49 +1862,18 @@ void Game::drawPitTile(int x, int y, int tx, int ty)
         SDL_Rect deep{x, y + 10, 16, 6};
         SDL_RenderFillRect(ren, &deep);
 
-        // Тёмный срез балласта на краю провала: вертикальная грань на всю
-        // толщу плиты с мелкими зазубринами. Светлая нашлёпка сверху
-        // выглядела как графический дефект, поэтому цвет близок к балласту.
+        // Край провала — ровный обрыв балласта без светлых накладок и
+        // крюков: они при прокрутке камеры выглядели как графический баг.
+        // x и y здесь уже экранные, поэтому рисуем прямоугольниками.
         if (edgeL) {
-            fillW(x, y, 3, 16, SDL_Color{45, 43, 39, 255});
-            fillW(x, y, 4, 1, SDL_Color{64, 62, 56, 255});
-            fillW(x, y + 1, 1, 15, SDL_Color{56, 54, 49, 255});
-            fillW(x + 3, y + 2, 1, 3, SDL_Color{34, 33, 30, 255});
-            fillW(x + 2, y + 7, 1, 3, SDL_Color{36, 35, 32, 255});
-            fillW(x + 3, y + 11, 1, 2, SDL_Color{34, 33, 30, 255});
-            fillW(x + 2, y + 14, 1, 2, SDL_Color{38, 36, 33, 255});
+            SDL_SetRenderDrawColor(ren, 40, 39, 35, 255);
+            SDL_Rect cut{x, y, 2, 16};
+            SDL_RenderFillRect(ren, &cut);
         }
         if (edgeR) {
-            fillW(x + 13, y, 3, 16, SDL_Color{45, 43, 39, 255});
-            fillW(x + 12, y, 4, 1, SDL_Color{64, 62, 56, 255});
-            fillW(x + 15, y + 1, 1, 15, SDL_Color{56, 54, 49, 255});
-            fillW(x + 12, y + 2, 1, 3, SDL_Color{34, 33, 30, 255});
-            fillW(x + 13, y + 7, 1, 3, SDL_Color{36, 35, 32, 255});
-            fillW(x + 12, y + 11, 1, 2, SDL_Color{34, 33, 30, 255});
-            fillW(x + 13, y + 14, 1, 2, SDL_Color{38, 36, 33, 255});
-        }
-
-        // Рельсы обрываются у края и ступенькой провисают вниз — так обрыв
-        // читается как настоящий, а не как оборванная линия.
-        if (edgeL) {
-            fillW(x, y + 4, 4, 2, SDL_Color{116, 118, 120, 255});
-            fillW(x + 4, y + 5, 2, 2, SDL_Color{100, 102, 104, 255});
-            fillW(x + 6, y + 6, 1, 2, SDL_Color{84, 86, 88, 255});
-            fillW(x, y + 4, 4, 1, SDL_Color{160, 162, 162, 150});
-            fillW(x, y + 11, 4, 2, SDL_Color{112, 114, 116, 255});
-            fillW(x + 4, y + 12, 2, 2, SDL_Color{96, 98, 100, 255});
-            fillW(x + 6, y + 13, 1, 2, SDL_Color{80, 82, 84, 255});
-            fillW(x, y + 11, 4, 1, SDL_Color{156, 158, 158, 140});
-        }
-        if (edgeR) {
-            fillW(x + 12, y + 4, 4, 2, SDL_Color{116, 118, 120, 255});
-            fillW(x + 10, y + 5, 2, 2, SDL_Color{100, 102, 104, 255});
-            fillW(x + 9, y + 6, 1, 2, SDL_Color{84, 86, 88, 255});
-            fillW(x + 12, y + 4, 4, 1, SDL_Color{160, 162, 162, 150});
-            fillW(x + 12, y + 11, 4, 2, SDL_Color{112, 114, 116, 255});
-            fillW(x + 10, y + 12, 2, 2, SDL_Color{96, 98, 100, 255});
-            fillW(x + 9, y + 13, 1, 2, SDL_Color{80, 82, 84, 255});
-            fillW(x + 12, y + 11, 4, 1, SDL_Color{156, 158, 158, 140});
+            SDL_SetRenderDrawColor(ren, 40, 39, 35, 255);
+            SDL_Rect cut{x + 14, y, 2, 16};
+            SDL_RenderFillRect(ren, &cut);
         }
         return;
     }
