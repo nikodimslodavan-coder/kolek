@@ -886,7 +886,8 @@ void Game::drawScorePopups()
 {
     for (const ScorePopup& p : popups) {
         float fade = clampf(p.life / 0.35f, 0.0f, 1.0f);
-        std::string txt = "+" + std::to_string(p.value);
+        std::string txt = p.lifeBonus ? "+1 ЖИЗНЬ"
+                                      : "+" + std::to_string(p.value);
         int tx = sx(p.x) - pixfont::textWidth(txt, 1) / 2;
         int ty = sy(p.y);
         SDL_SetRenderDrawColor(ren, 12, 8, 12, static_cast<Uint8>(180.0f * fade));

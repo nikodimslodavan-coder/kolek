@@ -21,7 +21,8 @@ constexpr int   PELLET_COUNT   = 7;      // дробин в залпе
 constexpr float SHOT_SPREAD    = 0.032f; // шаг разброса: крайние дроби уходят на ~±5.5°
 constexpr float AIM_DIAG       = 0.5235987756f; // 30°: наклон прицела вверх/вниз
 constexpr float RECOIL_KICK    = 180.0f; // отдача толкает Коляна назад
-constexpr int   START_LIVES    = 3;
+constexpr int   START_LIVES      = 3;
+constexpr int   LIFE_BONUS_SCORE = 10000; // каждые 10000 очков — +1 жизнь
 constexpr float BULLET_SPEED  = 69.2f * 1.2f;  // +20% к прежним 69.2 px/s
 constexpr float PISTOL_THUG_SPEED = BULLET_SPEED * 0.9f;  // на 10% медленнее пули
 // Пуля обязана быть медленнее Коляна, иначе от неё нельзя уйти.

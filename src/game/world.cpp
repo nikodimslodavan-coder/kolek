@@ -27,7 +27,10 @@ void Game::resetWorld(int index)
         for (int tx = 0; tx < lvl.w; ++tx)
             if (lvl.at(tx, ty) == 'K') cups.push_back(CupItem{tx, ty, false});
     cupsGot = 0;
-    if (levelIndex == 0) score = 0;
+    if (levelIndex == 0) {
+        score = 0;
+        nextLifeScore = LIFE_BONUS_SCORE;
+    }
     popups.clear();
 
     // дверь
@@ -488,6 +491,7 @@ void Game::startGame()
     kills = 0;
     score = 0;
     lives = START_LIVES;
+    nextLifeScore = LIFE_BONUS_SCORE;
     deathTimer = 0;
     // Украшения каждый забег лежат по-новому.
     rngState ^= SDL_GetTicks();

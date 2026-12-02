@@ -494,6 +494,33 @@ void Game::runSmoke()
     bool popupGone = popups.empty();
     SDL_Log("popup: rise=%d gone=%d", popupRise ? 1 : 0, popupGone ? 1 : 0);
 
+    // 3e. Бонус жизни за каждые 10000 очков.
+    score = 0;
+    lives = START_LIVES;
+    nextLifeScore = LIFE_BONUS_SCORE;
+    checkLifeBonus();
+    bool lifeNoEarly = (lives == START_LIVES);
+    score = LIFE_BONUS_SCORE - 1;
+    checkLifeBonus();
+    lifeNoEarly = lifeNoEarly && (lives == START_LIVES);
+    score = LIFE_BONUS_SCORE;
+    checkLifeBonus();
+    bool lifeFirst = (lives == START_LIVES + 1 &&
+                      nextLifeScore == LIFE_BONUS_SCORE * 2 &&
+                      !popups.empty() && popups.back().lifeBonus);
+    score = LIFE_BONUS_SCORE * 3 + 500;
+    checkLifeBonus();
+    bool lifeMany = (lives == START_LIVES + 3 &&
+                     nextLifeScore == LIFE_BONUS_SCORE * 4);
+    bool lifeBonusOk = lifeNoEarly && lifeFirst && lifeMany;
+    SDL_Log("lifebonus: lives=%d next=%d popup=%d ok=%d", lives,
+            nextLifeScore, (!popups.empty() && popups.back().lifeBonus) ? 1 : 0,
+            lifeBonusOk ? 1 : 0);
+    score = 0;
+    lives = START_LIVES;
+    nextLifeScore = LIFE_BONUS_SCORE;
+    popups.clear();
+
     // 4. Двойной прыжок: ровно один прыжок на нажатие, максимум два.
     player = Body{};
     player.w = 10;
@@ -1923,7 +1950,7 @@ void Game::runSmoke()
               stairFall && spiderOk && spiderCrawl &&
               gotCup && killScore && popupOk && jewelScore &&
               cupCheckpointOk &&
-              popupRise && popupGone &&
+              popupRise && popupGone && lifeBonusOk &&
               oneJumpOnly && doubleJump && jumpReset &&
               spaceWhileHoldingW && shotOk && recoilOk &&
               tracerOk && bulletThrown && bulletSpeedOk && bulletKill &&

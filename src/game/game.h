@@ -95,6 +95,7 @@ struct Game {
     int kills = 0;
     int score = 0;
     int lives = START_LIVES;
+    int nextLifeScore = LIFE_BONUS_SCORE;  // порог следующей бонусной жизни
     int deathCause = DEATH_SPIDER;
     float deathTimer = 0;
     bool bossDefeated = false;    // босс парковки повержен
@@ -170,6 +171,7 @@ struct Game {
     void snapCamera();
     void updateDeath(float dt);
     void checkPickups();
+    void checkLifeBonus();
     void takeCup(int index, bool local);
     void checkDoor(float dt);
     void advanceLevel();
@@ -180,6 +182,7 @@ struct Game {
     void fireShot(const Input& in);
     void damageMonster(Monster& m, int dmg, float dirX);
     void addScorePopup(int value, SDL_Color color);
+    void addLifePopup();
     void updateScorePopups(float dt);
     void addLight(float x, float y, float r, SDL_Color c, float a);
     void spawnDust(float x, float y, int n, SDL_Color c);

@@ -34,6 +34,17 @@ void Game::takeCup(int index, bool local)
     }
 }
 
+void Game::checkLifeBonus()
+{
+    // За каждые 10000 очков — одна дополнительная жизнь. Порог храним
+    // отдельно от score, чтобы жизни не выдавались повторно.
+    while (score >= nextLifeScore) {
+        ++lives;
+        nextLifeScore += LIFE_BONUS_SCORE;
+        addLifePopup();
+    }
+}
+
 void Game::checkPickups()
 {
     // Кубки: +1000 очков и один замок на двери. В кооперативе кубок

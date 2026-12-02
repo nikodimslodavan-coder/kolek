@@ -112,9 +112,12 @@ void Game::drawHUD()
                           SDL_Color{255, 234, 172, 255}, false);
     }
 
-    // Сердца вверху по центру, без рамки.
-    for (int i = 0; i < START_LIVES; ++i) {
-        int cx = VIEW_W / 2 - 16 + i * 12;
+    // Сердца вверху по центру, без рамки. Бонусные жизни расширяют ряд
+    // влево, но не дальше восьми сердец, чтобы HUD не расползался.
+    int heartShown = std::min(8, std::max(START_LIVES, lives));
+    int heartCenterX = VIEW_W / 2 - 4;
+    for (int i = 0; i < heartShown; ++i) {
+        int cx = heartCenterX - (heartShown - 1) * 6 + i * 12;
         int cy = 7;
         SDL_Color hc = (i < lives) ? SDL_Color{232, 66, 72, 255}
                                    : SDL_Color{74, 52, 56, 210};

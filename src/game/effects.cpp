@@ -38,6 +38,15 @@ void Game::addScorePopup(int value, SDL_Color color)
     popups.push_back(p);
 }
 
+void Game::addLifePopup()
+{
+    addScorePopup(0, SDL_Color{150, 240, 150, 255});
+    ScorePopup& p = popups.back();
+    p.lifeBonus = true;
+    p.maxLife = 1.6f;
+    p.life = p.maxLife;
+}
+
 void Game::updateTracers(float dt)
 {
     for (Tracer& t : tracers) t.life -= dt;

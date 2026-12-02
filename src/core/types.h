@@ -110,6 +110,7 @@ struct ScorePopup {
     int   value = 0;
     float life = 0, maxLife = 1.1f;
     SDL_Color color{255, 226, 150, 255};
+    bool  lifeBonus = false;  // вместо «+N» рисуем «+1 ЖИЗНЬ»
 };
 
 struct Decor {

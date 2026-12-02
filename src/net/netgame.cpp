@@ -326,6 +326,7 @@ void Game::mpStartCoop(uint32_t seed, int level)
     kills = 0;
     score = 0;
     lives = START_LIVES;
+    nextLifeScore = LIFE_BONUS_SCORE;
     deathTimer = 0;
     resetWorld(levelIndex);
     mpSpawnRemotes();

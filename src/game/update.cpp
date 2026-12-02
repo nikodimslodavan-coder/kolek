@@ -231,6 +231,7 @@ void Game::update(float dt, const Input& in)
             kills = 0;
             score = 0;
             lives = START_LIVES;
+            nextLifeScore = LIFE_BONUS_SCORE;
             deathTimer = 0;
             resetWorld(levelSelectIndex);
             state = ST_PLAY;
@@ -305,6 +306,7 @@ void Game::update(float dt, const Input& in)
     updateGrenades(dt);
     updateSuitcases(dt);
     checkPickups();
+    checkLifeBonus();
     checkDoor(dt);
 
     // В вестибюле под полом — тёмная шахта, а на вокзале под путями —
