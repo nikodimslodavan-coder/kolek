@@ -1857,38 +1857,50 @@ void Game::drawPitTile(int x, int y, int tx, int ty)
         SDL_Rect deep{x, y + 10, 16, 6};
         SDL_RenderFillRect(ren, &deep);
 
-        // Обломанный край балласта.
-        SDL_SetRenderDrawColor(ren, 78, 76, 70, 255);
+        // Тёмный срез балласта на краю провала: вертикальная грань на всю
+        // толщу плиты с мелкими зазубринами. Светлая нашлёпка сверху
+        // выглядела как графический дефект, поэтому цвет близок к балласту.
         if (edgeL) {
-            SDL_Rect e{x, y, 3, 4};
-            SDL_Rect e2{x + 3, y + 1, 2, 2};
-            SDL_RenderFillRect(ren, &e);
-            SDL_RenderFillRect(ren, &e2);
+            fillW(x, y, 3, 16, SDL_Color{45, 43, 39, 255});
+            fillW(x, y, 4, 1, SDL_Color{64, 62, 56, 255});
+            fillW(x, y + 1, 1, 15, SDL_Color{56, 54, 49, 255});
+            fillW(x + 3, y + 2, 1, 3, SDL_Color{34, 33, 30, 255});
+            fillW(x + 2, y + 7, 1, 3, SDL_Color{36, 35, 32, 255});
+            fillW(x + 3, y + 11, 1, 2, SDL_Color{34, 33, 30, 255});
+            fillW(x + 2, y + 14, 1, 2, SDL_Color{38, 36, 33, 255});
         }
         if (edgeR) {
-            SDL_Rect e{x + 13, y, 3, 4};
-            SDL_Rect e2{x + 11, y + 1, 2, 2};
-            SDL_RenderFillRect(ren, &e);
-            SDL_RenderFillRect(ren, &e2);
+            fillW(x + 13, y, 3, 16, SDL_Color{45, 43, 39, 255});
+            fillW(x + 12, y, 4, 1, SDL_Color{64, 62, 56, 255});
+            fillW(x + 15, y + 1, 1, 15, SDL_Color{56, 54, 49, 255});
+            fillW(x + 12, y + 2, 1, 3, SDL_Color{34, 33, 30, 255});
+            fillW(x + 13, y + 7, 1, 3, SDL_Color{36, 35, 32, 255});
+            fillW(x + 12, y + 11, 1, 2, SDL_Color{34, 33, 30, 255});
+            fillW(x + 13, y + 14, 1, 2, SDL_Color{38, 36, 33, 255});
         }
 
-        // Повисшие рельсы.
-        SDL_SetRenderDrawColor(ren, 116, 118, 120, 255);
+        // Рельсы обрываются у края и ступенькой провисают вниз — так обрыв
+        // читается как настоящий, а не как оборванная линия.
         if (edgeL) {
-            SDL_Rect r1{x, y + 4, 4, 2};
-            SDL_Rect r2{x, y + 11, 4, 2};
-            SDL_RenderFillRect(ren, &r1);
-            SDL_RenderFillRect(ren, &r2);
+            fillW(x, y + 4, 4, 2, SDL_Color{116, 118, 120, 255});
+            fillW(x + 4, y + 5, 2, 2, SDL_Color{100, 102, 104, 255});
+            fillW(x + 6, y + 6, 1, 2, SDL_Color{84, 86, 88, 255});
+            fillW(x, y + 4, 4, 1, SDL_Color{160, 162, 162, 150});
+            fillW(x, y + 11, 4, 2, SDL_Color{112, 114, 116, 255});
+            fillW(x + 4, y + 12, 2, 2, SDL_Color{96, 98, 100, 255});
+            fillW(x + 6, y + 13, 1, 2, SDL_Color{80, 82, 84, 255});
+            fillW(x, y + 11, 4, 1, SDL_Color{156, 158, 158, 140});
         }
         if (edgeR) {
-            SDL_Rect r1{x + 12, y + 4, 4, 2};
-            SDL_Rect r2{x + 12, y + 11, 4, 2};
-            SDL_RenderFillRect(ren, &r1);
-            SDL_RenderFillRect(ren, &r2);
+            fillW(x + 12, y + 4, 4, 2, SDL_Color{116, 118, 120, 255});
+            fillW(x + 10, y + 5, 2, 2, SDL_Color{100, 102, 104, 255});
+            fillW(x + 9, y + 6, 1, 2, SDL_Color{84, 86, 88, 255});
+            fillW(x + 12, y + 4, 4, 1, SDL_Color{160, 162, 162, 150});
+            fillW(x + 12, y + 11, 4, 2, SDL_Color{112, 114, 116, 255});
+            fillW(x + 10, y + 12, 2, 2, SDL_Color{96, 98, 100, 255});
+            fillW(x + 9, y + 13, 1, 2, SDL_Color{80, 82, 84, 255});
+            fillW(x + 12, y + 11, 4, 1, SDL_Color{156, 158, 158, 140});
         }
-
-        // Тусклый просвет далёкого тоннеля на дне.
-        fillCircle(x + 8, y + 13, 3, SDL_Color{28, 26, 28, 160});
         return;
     }
 
