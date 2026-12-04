@@ -957,26 +957,26 @@ void Game::drawStationWallpaper()
 
 void Game::drawMansionWallpaper()
 {
-    // Заброшенный особняк: тёмные обои в полоску, облупившаяся штукатурка,
-    // дубовая обшивка у пола, паутина по углам и пыль в лунном свете.
-    // Верхняя галерея и нижний бальный зал разделены перекрытием на 9-м ряду.
-    const float upperFloorY = 9 * TILE;
-    const float lowerFloorY = 19 * TILE;
+    // Заброшенный особняк: пять этажей и крыша. Тёмные обои в полоску,
+    // облупившаяся штукатурка, дубовая обшивка у пола, паутина по углам
+    // и пыль в лунном свете.
     const float totalH = lvl.h * TILE;
+    const float bottomFloorY =
+        MANSION_FLOOR_ROWS[MANSION_FLOOR_COUNT - 1] * TILE;
 
     int tx0 = std::max(0, static_cast<int>(camX / TILE) - 1);
     int tx1 = std::min(lvl.w - 1, static_cast<int>((camX + VIEW_W) / TILE) + 1);
 
     // Под нижним этажом — тёмный подвал с опорами.
-    fillW(camX - 8.0f, lowerFloorY, VIEW_W + 16.0f, totalH - lowerFloorY,
+    fillW(camX - 8.0f, bottomFloorY, VIEW_W + 16.0f, totalH - bottomFloorY,
           SDL_Color{14, 11, 12, 255});
     for (int tx = tx0; tx <= tx1; ++tx) {
         if (tx % 7 != 2) continue;
         float x = tx * 16.0f;
-        fillW(x + 4.0f, lowerFloorY + 6.0f, 8.0f,
-              totalH - lowerFloorY - 6.0f, SDL_Color{20, 16, 16, 255});
-        fillW(x + 4.0f, lowerFloorY + 6.0f, 2.0f,
-              totalH - lowerFloorY - 6.0f, SDL_Color{32, 25, 22, 255});
+        fillW(x + 4.0f, bottomFloorY + 6.0f, 8.0f,
+              totalH - bottomFloorY - 6.0f, SDL_Color{20, 16, 16, 255});
+        fillW(x + 4.0f, bottomFloorY + 6.0f, 2.0f,
+              totalH - bottomFloorY - 6.0f, SDL_Color{32, 25, 22, 255});
     }
 
     // Обои на каждом этаже: полосы, ромбы и облупившиеся куски штукатурки.
@@ -1034,8 +1034,6 @@ void Game::drawMansionWallpaper()
             }
         }
     };
-    room(16.0f, upperFloorY);
-    room(upperFloorY, lowerFloorY);
 
     // Дубовая обшивка снизу и золотой карниз над ней.
     auto wainscot = [&](float floorY) {
@@ -1061,24 +1059,30 @@ void Game::drawMansionWallpaper()
         fillW(camX - 8.0f, floorY - 4.0f, VIEW_W + 16.0f, 4.0f,
               SDL_Color{26, 17, 14, 255});
     };
-    wainscot(upperFloorY);
-    wainscot(lowerFloorY);
 
-    // Карнизы у потолка галереи и под перекрытием бального зала.
-    fillW(camX - 8.0f, 16.0f, VIEW_W + 16.0f, 4.0f,
-          SDL_Color{124, 94, 54, 255});
-    fillW(camX - 8.0f, 20.0f, VIEW_W + 16.0f, 2.0f,
-          SDL_Color{54, 39, 30, 255});
-    fillW(camX - 8.0f, upperFloorY + 16.0f, VIEW_W + 16.0f, 4.0f,
-          SDL_Color{38, 28, 24, 255});
-    fillW(camX - 8.0f, upperFloorY + 20.0f, VIEW_W + 16.0f, 2.0f,
-          SDL_Color{68, 50, 38, 160});
+    for (int fi = 0; fi < MANSION_FLOOR_COUNT; ++fi) {
+        const float floorY = MANSION_FLOOR_ROWS[fi] * TILE;
+        const float top = (fi == 0)
+                              ? 16.0f
+                              : MANSION_FLOOR_ROWS[fi - 1] * TILE + 16.0f;
+        room(top, floorY);
+        wainscot(floorY);
 
-    // Паутина в углах: несколько лучей и поперечных нитей.
-    for (int tx = tx0; tx <= tx1; ++tx) {
-        if (tx % 17 != 5) continue;
-        float x = tx * 16.0f;
-        for (float top : {16.0f, upperFloorY + 16.0f}) {
+        // Карниз у потолка каждой комнаты.
+        fillW(camX - 8.0f, top, VIEW_W + 16.0f, 4.0f,
+              SDL_Color{124, 94, 54, 255});
+        fillW(camX - 8.0f, top + 4.0f, VIEW_W + 16.0f, 2.0f,
+              SDL_Color{54, 39, 30, 255});
+    }
+
+    // Паутина в углах каждой комнаты: несколько лучей и поперечных нитей.
+    for (int fi = 0; fi < MANSION_FLOOR_COUNT; ++fi) {
+        const float top = (fi == 0)
+                              ? 16.0f
+                              : MANSION_FLOOR_ROWS[fi - 1] * TILE + 16.0f;
+        for (int tx = tx0; tx <= tx1; ++tx) {
+            if ((tx + fi * 3) % 17 != 5) continue;
+            float x = tx * 16.0f;
             SDL_SetRenderDrawColor(ren, 196, 196, 184, 55);
             for (int k = 1; k <= 4; ++k) {
                 SDL_RenderDrawLine(ren, sx(x + 1.0f), sy(top + 1.0f),
@@ -1094,22 +1098,32 @@ void Game::drawMansionWallpaper()
     }
 
     // Трещины на стене и пыль, подсвеченная луной.
-    for (int tx = tx0; tx <= tx1; ++tx) {
-        uint32_t h = hash2(tx, 241);
-        if ((h >> 5) % 13 == 0) {
-            float x = tx * 16.0f + 4.0f;
-            float y = 30.0f + static_cast<float>((h >> 9) % 100);
-            SDL_SetRenderDrawColor(ren, 30, 25, 24, 150);
-            SDL_RenderDrawLine(ren, sx(x), sy(y), sx(x + 3.0f), sy(y + 6.0f));
-            SDL_RenderDrawLine(ren, sx(x + 3.0f), sy(y + 6.0f),
-                               sx(x + 1.0f), sy(y + 13.0f));
-        }
-        if ((h >> 11) % 5 == 0) {
-            float dx = tx * 16.0f + static_cast<float>(h % 16);
-            float dy = 36.0f + static_cast<float>((h >> 7) % 210);
-            fillW(dx, dy, 1.0f, 1.0f,
-                  SDL_Color{232, 220, 190,
-                            static_cast<Uint8>(24 + (h >> 15) % 40)});
+    for (int fi = 0; fi < MANSION_FLOOR_COUNT; ++fi) {
+        const float floorY = MANSION_FLOOR_ROWS[fi] * TILE;
+        const float top = (fi == 0)
+                              ? 16.0f
+                              : MANSION_FLOOR_ROWS[fi - 1] * TILE + 16.0f;
+        for (int tx = tx0; tx <= tx1; ++tx) {
+            uint32_t h = hash2(tx, 241 + fi * 17);
+            if ((h >> 5) % 13 == 0) {
+                float x = tx * 16.0f + 4.0f;
+                float y = top + 8.0f +
+                          static_cast<float>((h >> 9) %
+                                             static_cast<int>(floorY - top - 24));
+                SDL_SetRenderDrawColor(ren, 30, 25, 24, 150);
+                SDL_RenderDrawLine(ren, sx(x), sy(y), sx(x + 3.0f), sy(y + 6.0f));
+                SDL_RenderDrawLine(ren, sx(x + 3.0f), sy(y + 6.0f),
+                                   sx(x + 1.0f), sy(y + 13.0f));
+            }
+            if ((h >> 11) % 5 == 0) {
+                float dx = tx * 16.0f + static_cast<float>(h % 16);
+                float dy = top + 12.0f +
+                           static_cast<float>((h >> 7) %
+                                              static_cast<int>(floorY - top - 20));
+                fillW(dx, dy, 1.0f, 1.0f,
+                      SDL_Color{232, 220, 190,
+                                static_cast<Uint8>(24 + (h >> 15) % 40)});
+            }
         }
     }
 }

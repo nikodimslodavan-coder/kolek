@@ -51,6 +51,13 @@ constexpr float JEEP_DOOR_H    = 32.0f;
 constexpr int   GRENADIER_HP   = 3;      // метатель гранат в окне
 constexpr float GRENADIER_CD   = 3.4f;   // пауза между гранатами
 constexpr float GRENADIER_RANGE = 300.0f;// с какой дистанции он бросает
+
+// Заброшенный особняк (седьмой уровень): пять этажей и крыша.
+constexpr int MANSION_FLOOR_ROWS[] = { 8, 18, 28, 38, 48, 58 };
+constexpr int MANSION_FLOOR_COUNT = 6;
+constexpr float MANSION_MONSTER_SPEED_MUL = 2.0f;  // монстры вдвое быстрее
+constexpr float MANSION_AGGRO_MUL = 1.15f;        // +15% к дистанции агрессии
+constexpr float MANSION_SUITCASE_INTERVAL = 4.0f; // чемоданы на 2-м и 5-м этажах
 // паук, браток с битой, браток с пистолетом, доберман, босс, метатель гранат
 constexpr int   KILL_SCORE[6]  = {200, 100, 300, 250, BOSS_SCORE, 400};
 constexpr int   JEWEL_SCORE[3] = {200, 400, 600};   // три вида украшений

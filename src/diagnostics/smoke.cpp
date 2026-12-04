@@ -1208,9 +1208,10 @@ void Game::runSmoke()
     bool stationSuitcaseSpawn = false, stationSuitcaseKill = false;
     bool stationSuitcaseFixed = false;
     bool stationFallKill = false, stationToMansion = false;
-    bool mansionLoaded = false, mansionSize = false, mansionTwoFloors = false;
+    bool mansionLoaded = false, mansionSize = false, mansionFloors = false;
     bool mansionStairs = false, mansionCups = false, mansionDoor = false;
     bool mansionSpawn = false, mansionMonstersOk = false;
+    bool mansionSpidersEveryFloor = false, mansionSuitcase = false;
     bool mansionScaling = false, mansionFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
@@ -1516,13 +1517,15 @@ void Game::runSmoke()
                 if (mansionLoaded) {
                     mansionW = lvl.w;
                     mansionH = lvl.h;
-                    mansionSize = (lvl.w == 140 && lvl.h == 24);
-                    mansionTwoFloors =
-                        (lvl.at(50, 9) == '=' && lvl.at(50, 19) == '=');
+                    mansionSize = (lvl.w == 80 && lvl.h == 60);
+                    mansionFloors = true;
+                    for (int fi = 0; fi < MANSION_FLOOR_COUNT; ++fi)
+                        if (lvl.at(50, MANSION_FLOOR_ROWS[fi]) != '=')
+                            mansionFloors = false;
                     for (int ty = 0; ty < lvl.h; ++ty)
                         for (int tx = 0; tx < lvl.w; ++tx)
                             if (lvl.at(tx, ty) == 'S') ++mansionStairTiles;
-                    mansionStairs = (mansionStairTiles == 24);
+                    mansionStairs = (mansionStairTiles == 60);
 
                     auto hasCup = [&](int tx, int ty) {
                         for (const CupItem& c : cups)
@@ -1530,17 +1533,17 @@ void Game::runSmoke()
                         return false;
                     };
                     mansionCups = (static_cast<int>(cups.size()) == 3 &&
-                                   hasCup(24, 8) && hasCup(104, 8) &&
-                                   hasCup(56, 18));
-                    mansionDoor = (std::fabs(door.x - 136 * TILE) < 0.1f &&
-                                   std::fabs(door.y - 7 * TILE) < 0.1f &&
+                                   hasCup(50, 57) && hasCup(50, 37) &&
+                                   hasCup(55, 17));
+                    mansionDoor = (std::fabs(door.x - 70 * TILE) < 0.1f &&
+                                   std::fabs(door.y - 6 * TILE) < 0.1f &&
                                    std::fabs(door.w - 2 * TILE) < 0.1f &&
                                    std::fabs(door.h - 2 * TILE) < 0.1f);
                     mansionSpawnX = player.x;
                     mansionSpawnY = player.y;
                     mansionSpawn =
-                        (std::fabs(player.x - (3 * TILE + 3.0f)) < 0.1f &&
-                         std::fabs(player.y - (18 * TILE + TILE - PLAYER_H)) <
+                        (std::fabs(player.x - (4 * TILE + 3.0f)) < 0.1f &&
+                         std::fabs(player.y - (57 * TILE + TILE - PLAYER_H)) <
                              0.1f);
 
                     mansionMonsterCount = static_cast<int>(monsters.size());
@@ -1553,8 +1556,43 @@ void Game::runSmoke()
                         if (m.type == 5) ++mg;
                     }
                     mansionMonstersOk =
-                        (mansionMonsterCount == 10 && mz == 1 && mv == 4 &&
-                         mn == 2 && md == 2 && mg == 1);
+                        (mansionMonsterCount == 20 && mz == 5 && mv == 7 &&
+                         mn == 4 && md == 3 && mg == 1);
+
+                    // Паук дежурит на каждом из пяти игровых этажей.
+                    mansionSpidersEveryFloor = true;
+                    for (int fi = 1; fi < MANSION_FLOOR_COUNT; ++fi) {
+                        int roomTop = MANSION_FLOOR_ROWS[fi - 1] + 1;
+                        int roomBottom = MANSION_FLOOR_ROWS[fi] - 1;
+                        bool found = false;
+                        for (const Monster& m : monsters) {
+                            if (m.type != 0) continue;
+                            int my = static_cast<int>(
+                                (m.b.y + m.b.h * 0.5f) / TILE);
+                            if (my >= roomTop && my <= roomBottom) {
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (!found) mansionSpidersEveryFloor = false;
+                    }
+
+                    // Чемоданы особняка падают только на 2-м и 5-м этажах.
+                    suitcases.clear();
+                    suitcaseSpot = 0;
+                    int secondFloorCases = 0, fifthFloorCases = 0;
+                    bool suitcaseFloorsOk = true;
+                    for (int i = 0; i < 6; ++i) {
+                        spawnMansionSuitcase();
+                        int row = static_cast<int>(
+                            (suitcases.back().y + 0.5f) / TILE);
+                        if (row == 48 - 9) ++secondFloorCases;
+                        else if (row == 18 - 9) ++fifthFloorCases;
+                        else suitcaseFloorsOk = false;
+                    }
+                    mansionSuitcase = (suitcaseFloorsOk &&
+                                       secondFloorCases == 3 &&
+                                       fifthFloorCases == 3);
 
                     mansionScaling = mansionMonstersOk;
                     for (const Monster& m : monsters) {
@@ -1638,16 +1676,18 @@ void Game::runSmoke()
                 ? 1
                 : 0);
     SDL_Log("mansion: loaded=%d size=%dx%d floors=%d stairs=%d cups=%d "
-            "door=%d spawn=%d<%.0f,%.0f> monsters=%d scaling=%d finalwin=%d "
-            "ok=%d",
+            "door=%d spawn=%d<%.0f,%.0f> monsters=%d spiders=%d case=%d "
+            "scaling=%d finalwin=%d ok=%d",
             mansionLoaded ? 1 : 0, mansionW, mansionH,
-            mansionTwoFloors ? 1 : 0, mansionStairTiles, mansionCups ? 1 : 0,
+            mansionFloors ? 1 : 0, mansionStairTiles, mansionCups ? 1 : 0,
             mansionDoor ? 1 : 0, mansionSpawn ? 1 : 0,
             mansionSpawnX, mansionSpawnY, mansionMonsterCount,
+            mansionSpidersEveryFloor ? 1 : 0, mansionSuitcase ? 1 : 0,
             mansionScaling ? 1 : 0, mansionFinalWin ? 1 : 0,
-            (mansionLoaded && mansionSize && mansionTwoFloors &&
+            (mansionLoaded && mansionSize && mansionFloors &&
              mansionStairs && mansionCups && mansionDoor && mansionSpawn &&
-             mansionMonstersOk && mansionScaling && mansionFinalWin)
+             mansionMonstersOk && mansionSpidersEveryFloor &&
+             mansionSuitcase && mansionScaling && mansionFinalWin)
                 ? 1
                 : 0);
 
@@ -2096,9 +2136,10 @@ void Game::runSmoke()
               stationSuitcaseSpawn && stationSuitcaseFixed &&
               stationSuitcaseKill &&
               stationFallKill && stationToMansion &&
-              mansionLoaded && mansionSize && mansionTwoFloors &&
+              mansionLoaded && mansionSize && mansionFloors &&
               mansionStairs && mansionCups && mansionDoor && mansionSpawn &&
-              mansionMonstersOk && mansionScaling && mansionFinalWin &&
+              mansionMonstersOk && mansionSpidersEveryFloor &&
+              mansionSuitcase && mansionScaling && mansionFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

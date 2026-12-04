@@ -16,6 +16,12 @@ void Game::updateMonsters(float dt)
     float pcx = player.x + player.w * 0.5f;
     float pcy = player.y + player.h * 0.5f;
 
+    // В заброшенном особняке монстры вдвое быстрее и замечают Коляна
+    // на 15% дальше.
+    const bool mansion = (levelIndex == 6);
+    const float speedMul = mansion ? MANSION_MONSTER_SPEED_MUL : 1.0f;
+    const float aggroMul = mansion ? MANSION_AGGRO_MUL : 1.0f;
+
     for (Monster& m : monsters) {
         if (m.dead) continue;
         if (m.hurtFlash > 0) m.hurtFlash -= dt;
@@ -46,8 +52,8 @@ void Game::updateMonsters(float dt)
             m.anim += dt * 1.6f;
             if (m.throwCd > 0.0f) m.throwCd -= dt;
             bool inRange = state == ST_PLAY && player.invuln <= 0 &&
-                           std::fabs(dxp) <= GRENADIER_RANGE &&
-                           std::fabs(dyp) <= 240.0f;
+                           std::fabs(dxp) <= GRENADIER_RANGE * aggroMul &&
+                           std::fabs(dyp) <= 240.0f * aggroMul;
             if (inRange && m.throwCd <= 0.0f) {
                 throwWindowGrenade(b);
                 m.throwCd = GRENADIER_CD;
@@ -107,7 +113,8 @@ void Game::updateMonsters(float dt)
             // и стоит перед ним. Колян может зайти сзади — стрелок не
             // разворачивается, а продолжает свой патруль.
             bool aligned = state == ST_PLAY && player.invuln <= 0 &&
-                           std::fabs(dyp) < 26.0f && std::fabs(dxp) < 300.0f;
+                           std::fabs(dyp) < 26.0f * aggroMul &&
+                           std::fabs(dxp) < 300.0f * aggroMul;
             bool inFront = aligned && ((dxp > 0.0f) == (b.facing > 0));
             if (inFront) {
                 targetSpeed = 0.0f;
@@ -132,32 +139,33 @@ void Game::updateMonsters(float dt)
                 float off = b.x - m.homeX;
                 if (off > 80.0f) dir = -1;
                 else if (off < -80.0f) dir = 1;
-                targetSpeed = PISTOL_THUG_SPEED;
-                m.anim += dt * 4.0f;
+                targetSpeed = PISTOL_THUG_SPEED * speedMul;
+                m.anim += dt * 4.0f * speedMul;
             }
         } else {
             const bool dog = (m.type == 3);
-            float chaseRadius = dog ? CHASE_RADIUS * 1.6f : CHASE_RADIUS;
+            float chaseRadius = (dog ? CHASE_RADIUS * 1.6f : CHASE_RADIUS) *
+                                aggroMul;
             bool chase = state == ST_PLAY && player.invuln <= 0 &&
                          std::fabs(dxp) <= chaseRadius &&
-                         std::fabs(dyp) < (dog ? 22.0f : 30.0f);
+                         std::fabs(dyp) < (dog ? 22.0f : 30.0f) * aggroMul;
             if (chase) {
                 dir = (dxp > 0.0f) ? 1 : -1;
                 // Браток с битой стал на 10% быстрее прежнего зомби (56).
-                targetSpeed = dog ? 118.0f : 61.6f;
-                m.anim += dt * (dog ? 16.0f : 7.7f);
+                targetSpeed = (dog ? 118.0f : 61.6f) * speedMul;
+                m.anim += dt * (dog ? 16.0f : 7.7f) * speedMul;
             } else {
                 // Патруль вокруг точки появления.
                 float off = b.x - m.homeX;
                 float range = dog ? 90.0f : 48.0f;
                 if (off > range) dir = -1;
                 else if (off < -range) dir = 1;
-                targetSpeed = dog ? 42.0f : 22.0f;
-                m.anim += dt * (dog ? 7.0f : 3.3f);
+                targetSpeed = (dog ? 42.0f : 22.0f) * speedMul;
+                m.anim += dt * (dog ? 7.0f : 3.3f) * speedMul;
             }
         }
         b.facing = dir;
-        b.vx = approach(b.vx, dir * targetSpeed, 900.0f * dt);
+        b.vx = approach(b.vx, dir * targetSpeed, 900.0f * speedMul * dt);
 
         int frontX = static_cast<int>(std::floor(
             (dir > 0 ? b.x + b.w + 3.0f : b.x - 3.0f) / TILE));
@@ -167,7 +175,7 @@ void Game::updateMonsters(float dt)
         bool wall = lvl.solid(frontX, midY);
         if ((edge || wall) && !holding) {
             b.facing = -dir;
-            b.vx = b.facing * 26.0f;
+            b.vx = b.facing * 26.0f * speedMul;
         }
 
         moveX(lvl, b, b.vx * dt);
@@ -239,6 +247,9 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
     Body& b = m.b;
     b.vy = 0;
     b.grounded = false;
+    const bool mansion = (levelIndex == 6);
+    const float speedMul = mansion ? MANSION_MONSTER_SPEED_MUL : 1.0f;
+    const float aggroMul = mansion ? MANSION_AGGRO_MUL : 1.0f;
 
     // Есть ли между пауком и Коляном свободный проход по вертикали:
     // спускаемся только в той же комнате, а не через перекрытие.
@@ -251,9 +262,9 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
 
     if (m.webState == 0) {
         // Ползём по потолку, подбираясь к Коляну.
-        m.anim += dt * 6.0f;
+        m.anim += dt * 6.0f * speedMul;
         bool above = state == ST_PLAY && player.invuln <= 0 && clear &&
-                     std::fabs(dxp) < 24.0f;
+                     std::fabs(dxp) < 24.0f * aggroMul;
         if (above) {
             m.webState = 1;
             m.webTimer = 0;
@@ -266,7 +277,7 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
 
         int dir = b.facing;
         if (clear && std::fabs(dxp) > 10.0f) dir = (dxp > 0.0f) ? 1 : -1;
-        float speed = clear ? 52.0f : 32.0f;
+        float speed = (clear ? 52.0f : 32.0f) * speedMul;
         float nx = b.x + dir * speed * dt;
         int ceilTX = static_cast<int>(std::floor((nx + b.w * 0.5f) / TILE));
         // Тело висит в 4 px под перекрытием: смотрим на 5 px выше, иначе
@@ -284,7 +295,7 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
     } else if (m.webState == 1) {
         // Спуск на паутине прямо над Коляном.
         m.webTimer += dt;
-        b.y += 115.0f * dt;
+        b.y += 115.0f * speedMul * dt;
         b.x = m.webAnchorX - b.w * 0.5f;
         if (b.y >= m.webTargetY) {
             b.y = m.webTargetY;
@@ -301,7 +312,7 @@ void Game::updateSpider(Monster& m, float dt, float dxp)
             m.webTimer = 0;
         }
     } else {
-        b.y -= 135.0f * dt;
+        b.y -= 135.0f * speedMul * dt;
         b.x = m.webAnchorX - b.w * 0.5f;
         if (b.y <= m.ceilingY) {
             b.y = m.ceilingY;

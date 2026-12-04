@@ -108,8 +108,8 @@ struct Game {
     bool jumpEdge = false;
 
     float camX = 0, camY = 0, timeSec = 0;
-    float suitcaseTimer = 0;      // вокзал: пауза до следующего чемодана
-    int suitcaseSpot = 0;         // вокзал: следующая точка падения чемодана
+    float suitcaseTimer = 0;      // вокзал/особняк: пауза до чемодана
+    int suitcaseSpot = 0;         // вокзал/особняк: следующая точка падения
     float shake = 0, hurtFlash = 0, winDelay = 0;
     float introTimer = 0, titleBlink = 0;
     float shakeX = 0, shakeY = 0;
@@ -161,6 +161,7 @@ struct Game {
     void updateGrenades(float dt);
     void updateSuitcases(float dt);
     void spawnFallingSuitcase();
+    void spawnMansionSuitcase();
     void throwBossGrenade(const Body& b);
     void throwWindowGrenade(const Body& b);
     void explodeGrenade(const Grenade& g);

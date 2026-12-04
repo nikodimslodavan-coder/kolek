@@ -336,6 +336,13 @@ namespace {
 // Восемь мест на платформе и три — на путях.
 const int kPlatformSuitcaseTiles[] = { 26, 36, 52, 66, 80, 96, 108, 134 };
 const int kRailSuitcaseTiles[] = { 40, 76, 112 };
+
+// В особняке чемоданы падают только на 2-м и 5-м этажах.
+struct MansionSuitcaseSpot { int tx; int floorRow; };
+const MansionSuitcaseSpot kMansionSuitcaseSpots[] = {
+    { 14, 48 }, { 36, 48 }, { 58, 48 },
+    { 14, 18 }, { 36, 18 }, { 58, 18 }
+};
 } // namespace
 
 void Game::spawnFallingSuitcase()
@@ -363,13 +370,39 @@ void Game::spawnFallingSuitcase()
     suitcases.push_back(s);
 }
 
+void Game::spawnMansionSuitcase()
+{
+    Suitcase s;
+    s.w = 13.0f;
+    s.h = 10.0f;
+
+    const int count = static_cast<int>(sizeof(kMansionSuitcaseSpots) /
+                                       sizeof(kMansionSuitcaseSpots[0]));
+    const MansionSuitcaseSpot& spot =
+        kMansionSuitcaseSpots[suitcaseSpot % count];
+    ++suitcaseSpot;
+
+    s.x = spot.tx * 16.0f + (16.0f - s.w) * 0.5f;
+    // Чемодан появляется под перекрытием — на ряд ниже пола верхнего этажа,
+    // чтобы не застрять в твёрдом тайле, и падает до пола своего этажа.
+    s.y = (spot.floorRow - 9) * 16.0f + 1.0f;
+    s.vy = 30.0f;
+    suitcases.push_back(s);
+}
+
 void Game::updateSuitcases(float dt)
 {
-    if (levelIndex == 5 && state == ST_PLAY) {
+    if (state == ST_PLAY && levelIndex == 5) {
         suitcaseTimer += dt;
         while (suitcaseTimer >= 4.0f) {
             suitcaseTimer -= 4.0f;
             spawnFallingSuitcase();
+        }
+    } else if (state == ST_PLAY && levelIndex == 6) {
+        suitcaseTimer += dt;
+        while (suitcaseTimer >= MANSION_SUITCASE_INTERVAL) {
+            suitcaseTimer -= MANSION_SUITCASE_INTERVAL;
+            spawnMansionSuitcase();
         }
     }
 

@@ -513,22 +513,37 @@ void Game::makeScenarios()
     screenshot("shot_station_rails.bmp");
     SDL_RenderPresent(ren);
 
-    // 6j — седьмой уровень: заброшенный особняк, бальный зал и галерея
+    // 6j — седьмой уровень: нижний этаж особняка, братки, собака и паук
     resetWorld(6);
     state = ST_PLAY;
-    player.x = 33 * 16.0f + 3.0f;
-    player.y = 19 * 16.0f - PLAYER_H;
+    player.x = 44 * 16.0f + 3.0f;
+    player.y = 58 * 16.0f - PLAYER_H;
     player.facing = 1;
     player.vx = player.vy = 0;
     player.grounded = true;
-    takeCup(24, 8);
+    takeCup(50, 57);
     snapCamera();
     introTimer = 20.0f;
     render();
     screenshot("shot_mansion.bmp");
     SDL_RenderPresent(ren);
 
-    // 6k — дверь особняка: все кубки собраны, замки горят
+    // 6j2 — пятый этаж: метатель гранат, братки и кубок под крышей
+    resetWorld(6);
+    state = ST_PLAY;
+    player.x = 40 * 16.0f + 3.0f;
+    player.y = 18 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    takeCup(55, 17);
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_mansion_upper.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6k — дверь особняка на крыше: все кубки собраны, замки горят
     resetWorld(6);
     state = ST_PLAY;
     monsters.clear();
@@ -537,8 +552,8 @@ void Game::makeScenarios()
         lvl.rows[c.ty][c.tx] = '.';
     }
     cupsGot = static_cast<int>(cups.size());
-    player.x = 132 * 16.0f + 3.0f;
-    player.y = 9 * 16.0f - PLAYER_H;
+    player.x = 66 * 16.0f + 3.0f;
+    player.y = 8 * 16.0f - PLAYER_H;
     player.facing = 1;
     player.vx = player.vy = 0;
     player.grounded = true;
