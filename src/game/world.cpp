@@ -217,6 +217,39 @@ void Game::resetWorld(int index)
             if (tx % 41 == 23 && free(tx, 9))
                 D(tx, 9, DEC_CLOCK);
         }
+    } else if (levelIndex == 6) {
+        // Седьмой уровень — заброшенный особняк: пыльные люстры, портреты
+        // предков, разбитые окна, зеркала и высокие часы в бальном зале.
+        auto free = [&](int tx, int ty) {
+            return lvl.at(tx, ty) == '.';
+        };
+        for (int tx = 3; tx < lvl.w - 3; ++tx) {
+            // Верхняя галерея.
+            if (tx % 14 == 4 && free(tx, 1))
+                D(tx, 1, DEC_CHANDELIER);
+            if (tx % 17 == 9 && free(tx, 4))
+                D(tx, 4, DEC_WINDOW);
+            if (tx % 11 == 6 && free(tx, 6))
+                D(tx, 6, DEC_PAINTING);
+            if (tx % 9 == 2 && free(tx, 7))
+                D(tx, 7, DEC_SCONCE);
+            // Нижний бальный зал.
+            if (tx % 13 == 5 && free(tx, 10))
+                D(tx, 10, DEC_CHANDELIER);
+            if (tx % 19 == 12 && free(tx, 12))
+                D(tx, 12, DEC_WINDOW);
+            if (tx % 12 == 7 && free(tx, 14))
+                D(tx, 14, DEC_PAINTING);
+            if (tx % 8 == 3 && free(tx, 16))
+                D(tx, 16, DEC_SCONCE);
+        }
+        D(9, 13, DEC_MIRROR);
+        D(31, 13, DEC_SHELF);
+        D(59, 13, DEC_CLOCK);
+        D(83, 13, DEC_SHELF);
+        D(121, 13, DEC_MIRROR);
+        D(23, 5, DEC_MIRROR);
+        D(75, 5, DEC_CLOCK);
     }
 
     // Три этажа: базовый декор второго этажа повторяем вниз на 17 и 34 ряда.
@@ -332,6 +365,14 @@ void Game::resetWorld(int index)
         const float floorTop = (lvl.h - 6) * TILE;
         for (int i = 0; i < 6; ++i)
             rugs.push_back(RectF{runX[i] * 16.f, floorTop, runW[i] * 16.f, 6.f});
+    } else if (levelIndex == 6) {
+        // Особняк: длинные ковровые дорожки в бальном зале и на галерее.
+        const int lowerRugs[] = {6, 34, 60, 86, 116};
+        for (int x : lowerRugs)
+            rugs.push_back(RectF{x * 16.f, 19 * TILE, 14 * 16.f, 6.f});
+        const int upperRugs[] = {24, 50, 76, 116};
+        for (int x : upperRugs)
+            rugs.push_back(RectF{x * 16.f, 9 * TILE, 18 * 16.f, 5.f});
     }
 
     // ковры: этажи повторяются со сдвигом 272 px, подвал — только напольные

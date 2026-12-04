@@ -10,6 +10,7 @@ void Game::drawHUD()
     const bool bossLevel = (levelIndex == 3);
     const bool sawmillLevel = (levelIndex == 4);
     const bool stationLevel = (levelIndex == 5);
+    const bool mansionLevel = (levelIndex == 6);
 
     if (bossLevel) {
         // На парковке вместо кубков — полоса здоровья босса.
@@ -136,8 +137,10 @@ void Game::drawHUD()
               ? "ЛЕСОПИЛКА"
               : stationLevel
                     ? "ВОКЗАЛ"
-                    : "ЭТАЖ " + std::to_string(levelIndex + 1) + "/" +
-                          std::to_string(LEVEL_COUNT);
+                    : mansionLevel
+                          ? "ОСОБНЯК"
+                          : "ЭТАЖ " + std::to_string(levelIndex + 1) + "/" +
+                                std::to_string(LEVEL_COUNT);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 13, floorText, 1,
                               SDL_Color{214, 204, 184, 220}, false);
 
@@ -652,7 +655,7 @@ void Game::drawLevelSelectScreen()
 
     SDL_SetRenderDrawColor(ren, 90, 220, 240, 160);
     SDL_Rect l1{54, 54, VIEW_W - 108, 1};
-    SDL_Rect l2{54, 212, VIEW_W - 108, 1};
+    SDL_Rect l2{54, 184, VIEW_W - 108, 1};
     SDL_RenderFillRect(ren, &l1);
     SDL_RenderFillRect(ren, &l2);
 
@@ -664,19 +667,19 @@ void Game::drawLevelSelectScreen()
 
     static const char* const levelNames[LEVEL_COUNT] = {
         "ОСОБНЯК", "ТЕХЭТАЖ", "ВЕСТИБЮЛЬ", "ПАРКОВКА", "ЛЕСОПИЛКА",
-        "ВОКЗАЛ"
+        "ВОКЗАЛ", "ЗАБРОШЕННЫЙ ОСОБНЯК"
     };
     for (int i = 0; i < LEVEL_COUNT; ++i) {
         bool sel = (i == levelSelectIndex);
-        int y = 63 + i * 22;
+        int y = 64 + i * 17;
 
         if (sel) {
             SDL_SetRenderDrawColor(ren, 30, 74, 88, 220);
-            SDL_Rect hl{VIEW_W / 2 - 150, y - 6, 300, 23};
+            SDL_Rect hl{VIEW_W / 2 - 150, y - 5, 300, 17};
             SDL_RenderFillRect(ren, &hl);
             SDL_SetRenderDrawColor(ren, 100, 224, 240, 255);
-            SDL_Rect hlTop{VIEW_W / 2 - 150, y - 6, 300, 1};
-            SDL_Rect hlBot{VIEW_W / 2 - 150, y + 16, 300, 1};
+            SDL_Rect hlTop{VIEW_W / 2 - 150, y - 5, 300, 1};
+            SDL_Rect hlBot{VIEW_W / 2 - 150, y + 11, 300, 1};
             SDL_RenderFillRect(ren, &hlTop);
             SDL_RenderFillRect(ren, &hlBot);
         }
@@ -689,10 +692,10 @@ void Game::drawLevelSelectScreen()
                                       : SDL_Color{176, 166, 150, 255});
     }
 
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 196,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, 194,
                               "W/S ИЛИ ↑/↓ - ВЫБОР", 1,
                               SDL_Color{196, 176, 148, 255});
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 226,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, 222,
                               "ENTER - ЗАГРУЗИТЬ   ESC - НАЗАД В ИГРУ", 1,
                               SDL_Color{150, 140, 128, 255});
 
@@ -714,14 +717,17 @@ void Game::drawWinScreen()
     const bool bossWin = (levelIndex == 3);
     const bool sawmillWin = (levelIndex == 4);
     const bool stationWin = (levelIndex == 5);
+    const bool mansionWin = (levelIndex == 6);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 80,
-                              stationWin ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              mansionWin  ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              : stationWin ? "ВОКЗАЛ ПРОЙДЕН!"
                               : sawmillWin ? "ЛЕСОПИЛКА ПРОЙДЕНА!"
                               : bossWin    ? "БОСС ПОВЕРЖЕН!"
                                            : "КОЛЯН ВЫБРАЛСЯ!", 3,
                               SDL_Color{255, 226, 140, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 124,
-                              stationWin ? "ЗАБРОШЕННЫЙ ВОКЗАЛ"
+                              mansionWin  ? "ЗАБРОШЕННЫЙ ОСОБНЯК"
+                              : stationWin ? "ЗАБРОШЕННЫЙ ВОКЗАЛ"
                               : sawmillWin ? "ЗАБРОШЕННАЯ ЛЕСОПИЛКА"
                               : bossWin  ? "КОЛЯН УЕХАЛ НА ДЖИПЕ"
                                          : "ИЗ АПАРТАМЕНТОВ «ДАЙМОНД»", 2,
@@ -1385,7 +1391,9 @@ void Game::drawGameOverScreen()
     pixfont::drawTextCentered(ren, VIEW_W / 2, 76, "ИГРА ОКОНЧЕНА", 3,
                               SDL_Color{232, 96, 92, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 120,
-                              levelIndex == 5
+                              levelIndex == 6
+                                  ? "КОЛЯН ПОГИБ В ЗАБРОШЕННОМ ОСОБНЯКЕ"
+                              : levelIndex == 5
                                   ? "КОЛЯН ПОГИБ НА ЗАБРОШЕННОМ ВОКЗАЛЕ"
                                   : "КОЛЯН ПОГИБ В АПАРТАМЕНТАХ «ДАЙМОНД»", 1,
                               SDL_Color{218, 200, 190, 255});

@@ -173,6 +173,12 @@ void Game::beginSlides(int nextLevel)
         slideTexts.push_back("ЛЁХА ЖДЁТ НА ЗАБРОШЕННОМ ВОКЗАЛЕ");
     }
 
+    // После вокзала одна дорога ведёт к заброшенному особняку.
+    if (levelIndex == 5 && nextLevel == 6) {
+        slideTexts.push_back("ОТСЮДА ОДНА ДОРОГА, ДО ЗАБРОШЕННОГО ОСОБНЯКА");
+        slideTexts.push_back("БОЛЬШЕ БЕЖАТЬ НЕКУДА");
+    }
+
     if (slideTexts.empty()) {
         // Для переходов без слайдов — сразу следующий уровень.
         int next = slideNextLevel;

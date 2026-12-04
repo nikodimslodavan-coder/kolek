@@ -31,6 +31,11 @@ void Game::drawWallpaper()
         drawStationWallpaper();
         return;
     }
+    // Седьмой — заброшенный особняк с облупившимися обоями.
+    if (levelIndex == 6) {
+        drawMansionWallpaper();
+        return;
+    }
 
     int tx0 = std::max(0, static_cast<int>(camX / TILE) - 1);
     int tx1 = std::min(lvl.w - 1, static_cast<int>((camX + VIEW_W) / TILE) + 1);
@@ -950,6 +955,165 @@ void Game::drawStationWallpaper()
     }
 }
 
+void Game::drawMansionWallpaper()
+{
+    // Заброшенный особняк: тёмные обои в полоску, облупившаяся штукатурка,
+    // дубовая обшивка у пола, паутина по углам и пыль в лунном свете.
+    // Верхняя галерея и нижний бальный зал разделены перекрытием на 9-м ряду.
+    const float upperFloorY = 9 * TILE;
+    const float lowerFloorY = 19 * TILE;
+    const float totalH = lvl.h * TILE;
+
+    int tx0 = std::max(0, static_cast<int>(camX / TILE) - 1);
+    int tx1 = std::min(lvl.w - 1, static_cast<int>((camX + VIEW_W) / TILE) + 1);
+
+    // Под нижним этажом — тёмный подвал с опорами.
+    fillW(camX - 8.0f, lowerFloorY, VIEW_W + 16.0f, totalH - lowerFloorY,
+          SDL_Color{14, 11, 12, 255});
+    for (int tx = tx0; tx <= tx1; ++tx) {
+        if (tx % 7 != 2) continue;
+        float x = tx * 16.0f;
+        fillW(x + 4.0f, lowerFloorY + 6.0f, 8.0f,
+              totalH - lowerFloorY - 6.0f, SDL_Color{20, 16, 16, 255});
+        fillW(x + 4.0f, lowerFloorY + 6.0f, 2.0f,
+              totalH - lowerFloorY - 6.0f, SDL_Color{32, 25, 22, 255});
+    }
+
+    // Обои на каждом этаже: полосы, ромбы и облупившиеся куски штукатурки.
+    auto room = [&](float top, float bottom) {
+        for (int tx = tx0; tx <= tx1; ++tx) {
+            float x = tx * 16.0f;
+            uint32_t h = hash2(tx, 211);
+            int v = static_cast<int>(h % 9);
+            SDL_Color paper{static_cast<Uint8>(52 + v),
+                            static_cast<Uint8>(35 + v / 2),
+                            static_cast<Uint8>(38 + v / 3), 255};
+            fillW(x, top, 16.0f, bottom - top, paper);
+
+            // Тонкая полоска и золотистый блик обоев.
+            fillW(x + 2.0f, top, 2.0f, bottom - top, shade(paper, 0.78f));
+            fillW(x + 13.0f, top, 1.0f, bottom - top,
+                  SDL_Color{118, 92, 64, 45});
+
+            // Ромбовидный рисунок обоев.
+            for (float my = top + 20.0f; my < bottom - 8.0f; my += 30.0f) {
+                float mx = x + 8.0f;
+                SDL_Color motif{112, 84, 54, 70};
+                fillTriangle(sx(mx), sy(my - 4.0f), sx(mx + 4.0f), sy(my),
+                             sx(mx), sy(my + 4.0f), motif);
+                fillTriangle(sx(mx), sy(my - 4.0f), sx(mx - 4.0f), sy(my),
+                             sx(mx), sy(my + 4.0f), motif);
+                fillW(mx - 1.0f, my - 1.0f, 2.0f, 2.0f,
+                      SDL_Color{146, 112, 70, 60});
+            }
+
+            // Потёки и тёмные пятна.
+            if ((h >> 4) % 5 == 0) {
+                float py = top + 8.0f +
+                           static_cast<float>((h >> 8) %
+                                              static_cast<int>(bottom - top - 26));
+                fillW(x + 3.0f + static_cast<float>(h % 9), py, 1.0f, 18.0f,
+                      SDL_Color{28, 22, 22, 120});
+            }
+
+            // Облупившаяся штукатурка: светлое пятно и полосы дранки.
+            if ((h >> 7) % 11 == 0) {
+                float py = top + 20.0f +
+                           static_cast<float>((h >> 12) %
+                                              static_cast<int>(bottom - top - 44));
+                fillW(x + 2.0f, py, 12.0f, 18.0f, SDL_Color{72, 62, 50, 230});
+                fillW(x + 4.0f, py + 3.0f, 8.0f, 1.0f,
+                      SDL_Color{46, 38, 30, 210});
+                fillW(x + 3.0f, py + 8.0f, 10.0f, 1.0f,
+                      SDL_Color{46, 38, 30, 210});
+                fillW(x + 5.0f, py + 13.0f, 6.0f, 1.0f,
+                      SDL_Color{52, 42, 34, 210});
+                fillTriangle(sx(x + 2.0f), sy(py), sx(x + 8.0f), sy(py),
+                             sx(x + 2.0f), sy(py + 5.0f),
+                             SDL_Color{60, 50, 40, 220});
+            }
+        }
+    };
+    room(16.0f, upperFloorY);
+    room(upperFloorY, lowerFloorY);
+
+    // Дубовая обшивка снизу и золотой карниз над ней.
+    auto wainscot = [&](float floorY) {
+        const float top = floorY - 60.0f;
+        fillW(camX - 8.0f, top - 3.0f, VIEW_W + 16.0f, 3.0f,
+              SDL_Color{132, 100, 56, 255});
+        fillW(camX - 8.0f, top, VIEW_W + 16.0f, 60.0f,
+              SDL_Color{48, 33, 25, 255});
+        for (int tx = tx0; tx <= tx1; ++tx) {
+            float x = tx * 16.0f;
+            if (tx % 4 == 0) {
+                fillW(x, top, 1.0f, 60.0f, SDL_Color{28, 19, 15, 255});
+                fillW(x + 1.0f, top, 1.0f, 60.0f,
+                      SDL_Color{78, 54, 38, 120});
+            }
+            if (tx % 4 == 2) {
+                fillW(x + 3.0f, top + 9.0f, 10.0f, 42.0f,
+                      SDL_Color{39, 26, 20, 255});
+                fillW(x + 3.0f, top + 9.0f, 10.0f, 1.0f,
+                      SDL_Color{68, 46, 32, 220});
+            }
+        }
+        fillW(camX - 8.0f, floorY - 4.0f, VIEW_W + 16.0f, 4.0f,
+              SDL_Color{26, 17, 14, 255});
+    };
+    wainscot(upperFloorY);
+    wainscot(lowerFloorY);
+
+    // Карнизы у потолка галереи и под перекрытием бального зала.
+    fillW(camX - 8.0f, 16.0f, VIEW_W + 16.0f, 4.0f,
+          SDL_Color{124, 94, 54, 255});
+    fillW(camX - 8.0f, 20.0f, VIEW_W + 16.0f, 2.0f,
+          SDL_Color{54, 39, 30, 255});
+    fillW(camX - 8.0f, upperFloorY + 16.0f, VIEW_W + 16.0f, 4.0f,
+          SDL_Color{38, 28, 24, 255});
+    fillW(camX - 8.0f, upperFloorY + 20.0f, VIEW_W + 16.0f, 2.0f,
+          SDL_Color{68, 50, 38, 160});
+
+    // Паутина в углах: несколько лучей и поперечных нитей.
+    for (int tx = tx0; tx <= tx1; ++tx) {
+        if (tx % 17 != 5) continue;
+        float x = tx * 16.0f;
+        for (float top : {16.0f, upperFloorY + 16.0f}) {
+            SDL_SetRenderDrawColor(ren, 196, 196, 184, 55);
+            for (int k = 1; k <= 4; ++k) {
+                SDL_RenderDrawLine(ren, sx(x + 1.0f), sy(top + 1.0f),
+                                   sx(x + 7.0f * k), sy(top + 4.0f * k));
+            }
+            for (int k = 1; k <= 3; ++k) {
+                SDL_RenderDrawLine(ren, sx(x + 4.0f), sy(top + 2.0f + k * 3.0f),
+                                   sx(x + 22.0f), sy(top + 2.0f + k * 2.0f));
+            }
+            SDL_RenderDrawLine(ren, sx(x + 2.0f), sy(top + 2.0f),
+                               sx(x + 18.0f), sy(top + 18.0f));
+        }
+    }
+
+    // Трещины на стене и пыль, подсвеченная луной.
+    for (int tx = tx0; tx <= tx1; ++tx) {
+        uint32_t h = hash2(tx, 241);
+        if ((h >> 5) % 13 == 0) {
+            float x = tx * 16.0f + 4.0f;
+            float y = 30.0f + static_cast<float>((h >> 9) % 100);
+            SDL_SetRenderDrawColor(ren, 30, 25, 24, 150);
+            SDL_RenderDrawLine(ren, sx(x), sy(y), sx(x + 3.0f), sy(y + 6.0f));
+            SDL_RenderDrawLine(ren, sx(x + 3.0f), sy(y + 6.0f),
+                               sx(x + 1.0f), sy(y + 13.0f));
+        }
+        if ((h >> 11) % 5 == 0) {
+            float dx = tx * 16.0f + static_cast<float>(h % 16);
+            float dy = 36.0f + static_cast<float>((h >> 7) % 210);
+            fillW(dx, dy, 1.0f, 1.0f,
+                  SDL_Color{232, 220, 190,
+                            static_cast<Uint8>(24 + (h >> 15) % 40)});
+        }
+    }
+}
+
 void Game::drawTiles()
 {
     int tx0 = std::max(0, static_cast<int>(camX / TILE) - 1);
@@ -1088,6 +1252,35 @@ void Game::drawBrick(int x, int y, int tx, int ty)
             SDL_SetRenderDrawColor(ren, 92, 96, 78, 90);
             SDL_Rect sp{x + 3, y + 6 + static_cast<int>(bh % 5), 6, 1};
             SDL_RenderFillRect(ren, &sp);
+        }
+        return;
+    }
+
+    if (levelIndex == 6) {
+        // Особняк: тёмные дубовые панели с потёртой позолотой.
+        uint32_t bh = hash2(tx, ty);
+        int bv = static_cast<int>(bh % 10);
+        SDL_Color bbase{static_cast<Uint8>(48 + bv / 2),
+                        static_cast<Uint8>(35 + bv / 3),
+                        static_cast<Uint8>(29 + bv / 3), 255};
+        SDL_SetRenderDrawColor(ren, bbase.r, bbase.g, bbase.b, 255);
+        SDL_Rect br{x, y, 16, 16};
+        SDL_RenderFillRect(ren, &br);
+        SDL_SetRenderDrawColor(ren, 26, 18, 15, 255);
+        SDL_RenderDrawLine(ren, x, y + 15, x + 15, y + 15);
+        SDL_RenderDrawLine(ren, x + 15, y, x + 15, y + 15);
+        SDL_SetRenderDrawColor(ren, bbase.r + 26, bbase.g + 18, bbase.b + 12, 90);
+        SDL_RenderDrawLine(ren, x + 1, y + 1, x + 14, y + 1);
+        // Тонкая золотая жилка и следы гнили.
+        if ((bh >> 4) % 4 == 0) {
+            SDL_SetRenderDrawColor(ren, 132, 102, 56, 90);
+            SDL_Rect gilt{x + 1, y + 5 + static_cast<int>(bh % 6), 14, 1};
+            SDL_RenderFillRect(ren, &gilt);
+        }
+        if ((bh >> 8) % 7 == 0) {
+            SDL_SetRenderDrawColor(ren, 24, 20, 17, 180);
+            SDL_Rect damp{x + 2 + static_cast<int>(bh % 9), y + 4, 3, 8};
+            SDL_RenderFillRect(ren, &damp);
         }
         return;
     }
@@ -1267,6 +1460,32 @@ void Game::drawFloorTile(int x, int y, int tx, int ty)
             SDL_RenderFillRect(ren, &shine2);
             SDL_SetRenderDrawColor(ren, 38, 32, 28, 255);
             SDL_RenderDrawLine(ren, x, y + 15, x + 15, y + 15);
+        }
+        return;
+    }
+
+    if (levelIndex == 6) {
+        // Особняк: наборный паркет из тёмного дуба с потёртостями.
+        uint32_t fh = hash2(tx, ty);
+        bool darkTile = ((tx / 2 + ty) % 2 == 0);
+        SDL_Color fbase = darkTile ? SDL_Color{66, 45, 31, 255}
+                                   : SDL_Color{76, 53, 36, 255};
+        SDL_SetRenderDrawColor(ren, fbase.r, fbase.g, fbase.b, 255);
+        SDL_Rect fr{x, y, 16, 16};
+        SDL_RenderFillRect(ren, &fr);
+        SDL_SetRenderDrawColor(ren, 36, 24, 17, 255);
+        SDL_RenderDrawLine(ren, x, y + 15, x + 15, y + 15);
+        SDL_RenderDrawLine(ren, x + 15, y, x + 15, y + 15);
+        SDL_SetRenderDrawColor(ren, fbase.r + 24, fbase.g + 16, fbase.b + 10, 80);
+        SDL_RenderDrawLine(ren, x + 1, y + 1, x + 14, y + 1);
+        // Доски паркета и мелкие царапины.
+        SDL_SetRenderDrawColor(ren, 44, 30, 21, 180);
+        SDL_RenderDrawLine(ren, x + 4, y + 4, x + 4, y + 11);
+        SDL_RenderDrawLine(ren, x + 10, y + 4, x + 10, y + 11);
+        if ((fh >> 5) % 4 == 0) {
+            SDL_SetRenderDrawColor(ren, 94, 68, 46, 140);
+            SDL_Rect scratch{x + 2 + static_cast<int>(fh % 9), y + 8, 4, 1};
+            SDL_RenderFillRect(ren, &scratch);
         }
         return;
     }
@@ -1476,6 +1695,38 @@ void Game::drawTableTile(int x, int y, int tx, int ty)
             SDL_RenderFillRect(ren, &handle);
             fillCircle(x + 13, y + 11, 1, SDL_Color{170, 158, 132, 255});
         }
+        return;
+    }
+
+    if (levelIndex == 6) {
+        // Особняк: накрытая тёмной тканью мебель и тяжёлые шкафы.
+        uint32_t th = hash2(tx, ty);
+        SDL_SetRenderDrawColor(ren, 52, 36, 27, 255);
+        SDL_Rect cr{x, y, 16, 16};
+        SDL_RenderFillRect(ren, &cr);
+        if (lvl.at(tx, ty - 1) != 't') {
+            SDL_SetRenderDrawColor(ren, 92, 72, 54, 255);
+            SDL_Rect ctop{x, y, 16, 5};
+            SDL_RenderFillRect(ren, &ctop);
+            SDL_SetRenderDrawColor(ren, 142, 112, 70, 255);
+            SDL_Rect cline{x, y, 16, 1};
+            SDL_RenderFillRect(ren, &cline);
+        }
+        if (lvl.at(tx, ty + 1) != 't') {
+            SDL_SetRenderDrawColor(ren, 28, 19, 15, 255);
+            SDL_Rect cshadow{x, y + 13, 16, 3};
+            SDL_RenderFillRect(ren, &cshadow);
+            SDL_SetRenderDrawColor(ren, 42, 28, 20, 255);
+            SDL_Rect clegL{x + 2, y + 6, 3, 10};
+            SDL_Rect clegR{x + 11, y + 6, 3, 10};
+            SDL_RenderFillRect(ren, &clegL);
+            SDL_RenderFillRect(ren, &clegR);
+        }
+        // Пыльная ткань и латунная ручка.
+        SDL_SetRenderDrawColor(ren, 74, 58, 46, 120);
+        SDL_Rect cloth{x + 2, y + 7 + static_cast<int>(th % 3), 12, 5};
+        SDL_RenderFillRect(ren, &cloth);
+        fillCircle(x + 8, y + 8, 1, SDL_Color{170, 134, 74, 255});
         return;
     }
 
@@ -1711,6 +1962,36 @@ void Game::drawStepTile(int x, int y, int tx, int ty)
         return;
     }
 
+    if (levelIndex == 6) {
+        // Особняк: дубовая ступень с бархатной ковровой дорожкой.
+        SDL_SetRenderDrawColor(ren, 28, 19, 14, 255);
+        SDL_Rect sbase{x, y + 7, 16, 3};
+        SDL_RenderFillRect(ren, &sbase);
+        SDL_SetRenderDrawColor(ren, 88, 60, 38, 255);
+        SDL_Rect sboard{x, y, 16, 7};
+        SDL_RenderFillRect(ren, &sboard);
+        SDL_SetRenderDrawColor(ren, 138, 98, 58, 255);
+        SDL_Rect stop{x, y, 16, 2};
+        SDL_RenderFillRect(ren, &stop);
+        SDL_SetRenderDrawColor(ren, 112, 32, 40, 255);
+        SDL_Rect carpet{x + 2, y + 2, 12, 3};
+        SDL_RenderFillRect(ren, &carpet);
+        SDL_SetRenderDrawColor(ren, 172, 134, 76, 180);
+        SDL_Rect trim{x + 2, y + 2, 12, 1};
+        SDL_RenderFillRect(ren, &trim);
+        if (lvl.at(tx - 1, ty) != 'S') {
+            SDL_SetRenderDrawColor(ren, 38, 25, 17, 255);
+            SDL_Rect scap{x, y, 2, 10};
+            SDL_RenderFillRect(ren, &scap);
+        }
+        if (lvl.at(tx + 1, ty) != 'S') {
+            SDL_SetRenderDrawColor(ren, 38, 25, 17, 255);
+            SDL_Rect scap{x + 14, y, 2, 10};
+            SDL_RenderFillRect(ren, &scap);
+        }
+        return;
+    }
+
     // Широкая деревянная ступень: доска у верхней кромки тайла.
     SDL_SetRenderDrawColor(ren, 92, 58, 34, 255);
     SDL_Rect board{x, y, 16, 7};
@@ -1878,6 +2159,34 @@ void Game::drawPitTile(int x, int y, int tx, int ty)
         return;
     }
 
+    if (levelIndex == 6) {
+        // Пролом в паркете особняка: доски обломились, внизу темнота.
+        SDL_SetRenderDrawColor(ren, 20, 15, 16, 255);
+        SDL_Rect top{x, y, 16, 5};
+        SDL_RenderFillRect(ren, &top);
+        SDL_SetRenderDrawColor(ren, 13, 10, 11, 255);
+        SDL_Rect mid{x, y + 5, 16, 5};
+        SDL_RenderFillRect(ren, &mid);
+        SDL_SetRenderDrawColor(ren, 6, 5, 6, 255);
+        SDL_Rect deep{x, y + 10, 16, 6};
+        SDL_RenderFillRect(ren, &deep);
+
+        SDL_SetRenderDrawColor(ren, 82, 56, 34, 255);
+        if (edgeL) {
+            SDL_Rect e{x, y, 3, 4};
+            SDL_Rect e2{x + 3, y + 1, 2, 2};
+            SDL_RenderFillRect(ren, &e);
+            SDL_RenderFillRect(ren, &e2);
+        }
+        if (edgeR) {
+            SDL_Rect e{x + 13, y, 3, 4};
+            SDL_Rect e2{x + 11, y + 1, 2, 2};
+            SDL_RenderFillRect(ren, &e);
+            SDL_RenderFillRect(ren, &e2);
+        }
+        return;
+    }
+
     // Провал в полу: тёмный колодец с обломанными краями.
     SDL_SetRenderDrawColor(ren, 20, 14, 18, 255);
     SDL_Rect top{x, y, 16, 5};
@@ -1921,6 +2230,25 @@ void Game::drawRugs()
             for (float px = rug.x + 2; px < rug.x + rug.w - 2; px += 10)
                 fillW(px, rug.y, 5, rug.h, SDL_Color{30, 28, 24, 235});
             fillW(rug.x, rug.y, rug.w, 1, SDL_Color{196, 160, 70, 200});
+        }
+        return;
+    }
+
+    if (levelIndex == 6) {
+        // Особняк: тёмно-винные ковры с золотой каймой и потёртыми краями.
+        for (const RectF& rug : rugs) {
+            fillW(rug.x, rug.y, rug.w, rug.h, SDL_Color{70, 22, 30, 235});
+            fillW(rug.x + 2, rug.y + 1, rug.w - 4, rug.h - 2,
+                  SDL_Color{92, 30, 38, 235});
+            fillW(rug.x + 4, rug.y + 2, rug.w - 8, 1,
+                  SDL_Color{176, 136, 74, 150});
+            fillW(rug.x + 1, rug.y, rug.w - 2, 1,
+                  SDL_Color{156, 116, 62, 170});
+            for (float px = rug.x + 14; px < rug.x + rug.w - 10; px += 24)
+                fillW(px, rug.y + 2, 3, 2, SDL_Color{176, 138, 78, 90});
+            // Ветхие проплешины.
+            for (float px = rug.x + 8; px < rug.x + rug.w - 8; px += 31)
+                fillW(px, rug.y + 3, 4, 1, SDL_Color{44, 18, 24, 140});
         }
         return;
     }

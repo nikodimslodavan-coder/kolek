@@ -513,8 +513,55 @@ void Game::makeScenarios()
     screenshot("shot_station_rails.bmp");
     SDL_RenderPresent(ren);
 
-    // 7 — победа на заброшенном вокзале
+    // 6j — седьмой уровень: заброшенный особняк, бальный зал и галерея
+    resetWorld(6);
+    state = ST_PLAY;
+    player.x = 33 * 16.0f + 3.0f;
+    player.y = 19 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    takeCup(24, 8);
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_mansion.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6k — дверь особняка: все кубки собраны, замки горят
+    resetWorld(6);
+    state = ST_PLAY;
+    monsters.clear();
+    for (CupItem& c : cups) {
+        c.taken = true;
+        lvl.rows[c.ty][c.tx] = '.';
+    }
+    cupsGot = static_cast<int>(cups.size());
+    player.x = 132 * 16.0f + 3.0f;
+    player.y = 9 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_mansion_door.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6l — два слайда после вокзала: дорога к особняку и «бежать некуда»
     resetWorld(5);
+    beginSlides(6);
+    render();
+    screenshot("shot_slide_mansion.bmp");
+    SDL_RenderPresent(ren);
+
+    slideIndex = 1;
+    render();
+    screenshot("shot_slide_nowhere.bmp");
+    SDL_RenderPresent(ren);
+
+    // 7 — победа в заброшенном особняке
+    resetWorld(6);
     monsters.clear();
     state = ST_WIN;
     kills = 12;

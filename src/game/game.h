@@ -243,6 +243,7 @@ struct Game {
     void drawParkingWallpaper();
     void drawSawmillWallpaper();
     void drawStationWallpaper();
+    void drawMansionWallpaper();
     void drawTiles();
     void drawBrick(int x, int y, int tx, int ty);
     void drawFloorTile(int x, int y, int tx, int ty);
