@@ -1212,12 +1212,17 @@ void Game::runSmoke()
     bool mansionStairs = false, mansionCups = false, mansionDoor = false;
     bool mansionSpawn = false, mansionMonstersOk = false;
     bool mansionSpidersEveryFloor = false, mansionSuitcase = false;
-    bool mansionScaling = false, mansionFinalWin = false;
+    bool mansionScaling = false, mansionToRoof = false;
+    bool roofLoaded = false, roofSize = false, roofBoss = false;
+    bool roofBossStats = false, roofPlatforms = false;
+    bool roofDoorLocked = false, roofGrenade4 = false;
+    bool roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
     int stationW = 0, stationH = 0;
     int mansionMonsterCount = 0, mansionStairTiles = 0;
     int mansionW = 0, mansionH = 0;
+    int roofW = 0, roofH = 0, roofBossCount = 0, roofPlatformTiles = 0;
     float mansionSpawnX = 0, mansionSpawnY = 0;
     int sawmillSlideState = 0;
     int sawmillMonsters = 0, sawmillSpiders = 0, sawmillGrenadiers = 0;
@@ -1612,7 +1617,8 @@ void Game::runSmoke()
                             mansionScaling = false;
                     }
 
-                    // Дверь особняка — финал игры.
+                    // Дверь особняка ведёт на крышу: два слайда, затем
+                    // загрузка восьмого уровня.
                     resetWorld(6);
                     state = ST_PLAY;
                     monsters.clear();
@@ -1628,7 +1634,119 @@ void Game::runSmoke()
                     player.invuln = 5.0f;
                     for (int i = 0; i < 240; ++i)
                         update(1.0f / 120.0f, Input{});
-                    mansionFinalWin = (state == ST_WIN);
+                    mansionToRoof =
+                        (state == ST_SLIDE && levelIndex == 6 &&
+                         static_cast<int>(slideTexts.size()) == 2 &&
+                         slideTexts[0] == "С КРЫШИ СЛЫШЕН ЗНАКОМЫЙ РЁВ" &&
+                         slideTexts[1] ==
+                             "ГИГАНТ С ПАРКОВКИ ЖДАЛ ТЕБЯ ЗДЕСЬ ВСЁ ЭТО ВРЕМЯ");
+
+                    if (mansionToRoof) {
+                        Input confirm;
+                        confirm.confirm = true;
+                        update(1.0f / 120.0f, confirm);
+                        update(1.0f / 120.0f, confirm);
+                        roofLoaded = (state == ST_PLAY && levelIndex == 7);
+                    }
+
+                    if (roofLoaded) {
+                        roofW = lvl.w;
+                        roofH = lvl.h;
+                        roofSize = (lvl.w == 80 && lvl.h == 19);
+
+                        // На крыше только финальный гигант: 140 HP и
+                        // прежние габариты, без общего масштабирования.
+                        roofBossCount = 0;
+                        roofBoss = true;
+                        for (const Monster& m : monsters) {
+                            if (m.type != 4) {
+                                roofBoss = false;
+                                continue;
+                            }
+                            ++roofBossCount;
+                            if (m.hp != BOSS8_HP || m.maxHp != BOSS8_HP ||
+                                std::fabs(m.b.w - BOSS_W) > 0.01f ||
+                                std::fabs(m.b.h - BOSS_H) > 0.01f)
+                                roofBoss = false;
+                        }
+                        roofBossStats =
+                            (roofBossCount == 1 && roofBoss &&
+                             BOSS8_HP == BOSS_HP * 2 &&
+                             std::fabs(BOSS8_SPEED - BOSS_SPEED * 1.5f) <
+                                 0.01f &&
+                             std::fabs(BOSS8_THROW_CD - BOSS_THROW_CD / 1.06f) <
+                                 0.001f);
+
+                        roofPlatformTiles = 0;
+                        for (int ty = 0; ty < lvl.h; ++ty)
+                            for (int tx = 0; tx < lvl.w; ++tx)
+                                if (lvl.at(tx, ty) == 'S')
+                                    ++roofPlatformTiles;
+                        roofPlatforms = (roofPlatformTiles == 52);
+
+                        // Гигант швыряет гранаты крестом: влево, вправо,
+                        // вверх и вниз.
+                        grenades.clear();
+                        for (const Monster& m : monsters) {
+                            if (m.type != 4) continue;
+                            throwBossGrenade4(m.b);
+                            break;
+                        }
+                        bool gLeft = false, gRight = false;
+                        bool gUp = false, gDown = false;
+                        for (const Grenade& g : grenades) {
+                            if (g.vx < -10.0f && g.vy < 0.0f) gLeft = true;
+                            if (g.vx > 10.0f && g.vy < 0.0f) gRight = true;
+                            if (std::fabs(g.vx) < 1.0f && g.vy < -100.0f)
+                                gUp = true;
+                            if (std::fabs(g.vx) < 1.0f && g.vy > 0.0f)
+                                gDown = true;
+                        }
+                        roofGrenade4 = (grenades.size() == 4 && gLeft &&
+                                        gRight && gUp && gDown);
+                        grenades.clear();
+
+                        // Дверь на крыше заперта, пока гигант жив.
+                        resetWorld(7);
+                        state = ST_PLAY;
+                        monsters.clear();
+                        player.x = door.x + 8.0f;
+                        player.y = door.y + door.h - PLAYER_H;
+                        player.vx = player.vy = 0;
+                        player.grounded = true;
+                        player.invuln = 5.0f;
+                        for (int i = 0; i < 120; ++i)
+                            update(1.0f / 120.0f, Input{});
+                        roofDoorLocked =
+                            (state == ST_PLAY && levelIndex == 7 &&
+                             !bossDefeated);
+
+                        // После победы над гигантом дверь открывается,
+                        // и игра завершается победой.
+                        resetWorld(7);
+                        state = ST_PLAY;
+                        int roofBossIdx = -1;
+                        for (size_t i = 0; i < monsters.size(); ++i)
+                            if (monsters[i].type == 4) {
+                                roofBossIdx = static_cast<int>(i);
+                                break;
+                            }
+                        bool roofBossDead = false;
+                        if (roofBossIdx >= 0) {
+                            for (int i = 0; i < BOSS8_HP; ++i)
+                                damageMonster(monsters[roofBossIdx], 1, 1.0f);
+                            roofBossDead =
+                                (monsters[roofBossIdx].dead && bossDefeated);
+                        }
+                        player.x = door.x + 8.0f;
+                        player.y = door.y + door.h - PLAYER_H;
+                        player.vx = player.vy = 0;
+                        player.grounded = true;
+                        player.invuln = 5.0f;
+                        for (int i = 0; i < 240; ++i)
+                            update(1.0f / 120.0f, Input{});
+                        roofFinalWin = (roofBossDead && state == ST_WIN);
+                    }
                 }
             }
         }
@@ -1677,17 +1795,26 @@ void Game::runSmoke()
                 : 0);
     SDL_Log("mansion: loaded=%d size=%dx%d floors=%d stairs=%d cups=%d "
             "door=%d spawn=%d<%.0f,%.0f> monsters=%d spiders=%d case=%d "
-            "scaling=%d finalwin=%d ok=%d",
+            "scaling=%d toroof=%d ok=%d",
             mansionLoaded ? 1 : 0, mansionW, mansionH,
             mansionFloors ? 1 : 0, mansionStairTiles, mansionCups ? 1 : 0,
             mansionDoor ? 1 : 0, mansionSpawn ? 1 : 0,
             mansionSpawnX, mansionSpawnY, mansionMonsterCount,
             mansionSpidersEveryFloor ? 1 : 0, mansionSuitcase ? 1 : 0,
-            mansionScaling ? 1 : 0, mansionFinalWin ? 1 : 0,
+            mansionScaling ? 1 : 0, mansionToRoof ? 1 : 0,
             (mansionLoaded && mansionSize && mansionFloors &&
              mansionStairs && mansionCups && mansionDoor && mansionSpawn &&
              mansionMonstersOk && mansionSpidersEveryFloor &&
-             mansionSuitcase && mansionScaling && mansionFinalWin)
+             mansionSuitcase && mansionScaling && mansionToRoof)
+                ? 1
+                : 0);
+    SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
+            "grenades4=%d finalwin=%d ok=%d",
+            roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
+            roofPlatformTiles, roofDoorLocked ? 1 : 0,
+            roofGrenade4 ? 1 : 0, roofFinalWin ? 1 : 0,
+            (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
+             roofDoorLocked && roofGrenade4 && roofFinalWin)
                 ? 1
                 : 0);
 
@@ -2139,7 +2266,9 @@ void Game::runSmoke()
               mansionLoaded && mansionSize && mansionFloors &&
               mansionStairs && mansionCups && mansionDoor && mansionSpawn &&
               mansionMonstersOk && mansionSpidersEveryFloor &&
-              mansionSuitcase && mansionScaling && mansionFinalWin &&
+              mansionSuitcase && mansionScaling && mansionToRoof &&
+              roofLoaded && roofSize && roofBossStats && roofPlatforms &&
+              roofDoorLocked && roofGrenade4 && roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

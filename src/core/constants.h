@@ -45,6 +45,11 @@ constexpr float BOSS_H         = 96.0f;  // 80 x 240 -> 32 x 96
 constexpr float BOSS_SPEED     = 65.0f;  // в 2.5 раза быстрее прежних 26 px/s
 constexpr float BOSS_THROW_CD  = 2.6f;   // пауза между гранатами
 constexpr float BOSS_BLAST_R   = 36.0f;  // радиус взрыва гранаты
+// Крыша особняка (восьмой уровень): тот же гигант, но вдвое живучее,
+// в полтора раза быстрее и на 6% чаще швыряет гранаты во все стороны.
+constexpr int   BOSS8_HP       = BOSS_HP * 2;        // 140 HP
+constexpr float BOSS8_SPEED    = BOSS_SPEED * 1.5f;  // 97.5 px/s
+constexpr float BOSS8_THROW_CD = BOSS_THROW_CD / 1.06f;
 constexpr float JEEP_X         = 396.0f; // джип на парковке — роль двери
 constexpr float JEEP_W         = 72.0f;  // зона, где Колян садится в машину
 constexpr float JEEP_DOOR_H    = 32.0f;

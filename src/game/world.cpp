@@ -61,9 +61,9 @@ void Game::resetWorld(int index)
     }
 
     // украшения: девять случайных тайлов на твёрдом полу, по три каждого вида.
-    // На парковке с боссом наград нет — только бой.
+    // На парковке с боссом и на крыше особняка наград нет — только бой.
     jewelry.clear();
-    if (levelIndex != 3) {
+    if (levelIndex != 3 && levelIndex != 7) {
     std::vector<RectF> spots;
     std::vector<RectF> raised;
     for (int ty = 1; ty < lvl.h; ++ty) {
@@ -406,6 +406,7 @@ void Game::resetWorld(int index)
             if (m.type == 4) {
                 // Босс парковки: гигантский браток в восемь Колянов ростом,
                 // стоит у джипа на асфальте и смотрит в сторону игрока.
+                // На крыше особняка тот же гигант, но вдвое живучее.
                 m.b.w = BOSS_W;
                 m.b.h = BOSS_H;
                 m.b.x = tx * 16.0f;
@@ -415,7 +416,7 @@ void Game::resetWorld(int index)
                             ? (floorRow * 16.0f - m.b.h)
                             : (ty * 16.0f + 16.0f - m.b.h);
                 m.b.facing = -1;
-                m.hp = m.maxHp = BOSS_HP;
+                m.hp = m.maxHp = (levelIndex == 7) ? BOSS8_HP : BOSS_HP;
                 m.throwCd = rndf(rngState, 0.9f, 1.7f);
             } else if (m.type == 0) {
                 // паук: в полтора раза выше прежнего, юркий; живёт на потолке
@@ -475,8 +476,10 @@ void Game::resetWorld(int index)
             }
             // С шестого уровня все монстры злее и крупнее: +75% здоровья и
             // +15% к габаритам. Рост считаем от ног, чтобы никто не повис в
-            // воздухе; паука подвешиваем за прежнюю верхнюю точку.
-            if (levelIndex >= 5) {
+            // воздухе; паука подвешиваем за прежнюю верхнюю точку. Босса
+            // крыши не масштабируем: у него ровно удвоенное здоровье.
+            const bool roofBoss = (levelIndex == 7 && m.type == 4);
+            if (levelIndex >= 5 && !roofBoss) {
                 m.hp = m.maxHp = std::max(
                     1, static_cast<int>(std::lround(m.hp * 1.75f)));
                 float oldW = m.b.w;

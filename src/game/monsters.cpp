@@ -75,20 +75,26 @@ void Game::updateMonsters(float dt)
             // Босс не гонится за Коляном: он быстро патрулирует площадку
             // между бетонными блоками и правой стеной. Упёршись в блок,
             // разворачивается и идёт обратно, а по пути бросает гранаты.
+            // На крыше особняка тот же гигант, но в полтора раза быстрее
+            // и с более частым залпом во все четыре стороны.
+            const bool roofBoss = (levelIndex == 7);
+            const float bossSpeed = roofBoss ? BOSS8_SPEED : BOSS_SPEED;
+            const float bossThrowCd = roofBoss ? BOSS8_THROW_CD : BOSS_THROW_CD;
             b.vy = std::min(b.vy + GRAVITY * dt, MAX_FALL);
             int bossDir = b.facing;
             m.anim += dt * 1.6f;
-            b.vx = approach(b.vx, bossDir * BOSS_SPEED, 650.0f * dt);
+            b.vx = approach(b.vx, bossDir * bossSpeed, 650.0f * dt);
             moveX(lvl, b, b.vx * dt);
             moveY(lvl, b, b.vy * dt);
             if (b.blockedX) {
                 b.facing = -bossDir;
-                b.vx = b.facing * BOSS_SPEED;
+                b.vx = b.facing * bossSpeed;
             }
             if (m.throwCd > 0.0f) m.throwCd -= dt;
             if (state == ST_PLAY && m.throwCd <= 0.0f) {
-                throwBossGrenade(b);
-                m.throwCd = BOSS_THROW_CD;
+                if (roofBoss) throwBossGrenade4(b);
+                else throwBossGrenade(b);
+                m.throwCd = bossThrowCd;
             }
             if (state == ST_PLAY && player.invuln <= 0 &&
                 overlapRect(player.x + 1.0f, player.y + 3.0f,
@@ -376,6 +382,32 @@ void Game::throwBossGrenade(const Body& b)
     g.fuse = 1.6f;
     grenades.push_back(g);
     spawnSparkle(g.x, g.y, 4, SDL_Color{255, 180, 90, 255});
+}
+
+void Game::throwBossGrenade4(const Body& b)
+{
+    // Финальный гигант швыряет гранаты крестом: влево, вправо, вверх и
+    // вниз под ноги. Верхняя граната взрывается в воздухе над ареной,
+    // поэтому площадки тоже не безопасны.
+    const float ox = b.x + b.w * 0.5f;
+    const float oy = b.y + b.h * 0.32f;
+    struct Shot { float vx, vy, fuse; };
+    const Shot shots[4] = {
+        {-260.0f, -170.0f, 1.50f},   // влево
+        { 260.0f, -170.0f, 1.50f},   // вправо
+        {   0.0f, -360.0f, 0.85f},   // вверх, воздушный взрыв
+        {   0.0f,   30.0f, 1.20f},   // вниз, под ноги
+    };
+    for (const Shot& s : shots) {
+        Grenade g;
+        g.x = ox;
+        g.y = oy;
+        g.vx = s.vx;
+        g.vy = s.vy;
+        g.fuse = s.fuse;
+        grenades.push_back(g);
+    }
+    spawnSparkle(ox, oy, 10, SDL_Color{255, 180, 90, 255});
 }
 
 void Game::throwWindowGrenade(const Body& b)

@@ -7,7 +7,8 @@ namespace kolek {
 
 void Game::drawHUD()
 {
-    const bool bossLevel = (levelIndex == 3);
+    const bool bossLevel = (levelIndex == 3 || levelIndex == 7);
+    const bool roofLevel = (levelIndex == 7);
     const bool sawmillLevel = (levelIndex == 4);
     const bool stationLevel = (levelIndex == 5);
     const bool mansionLevel = (levelIndex == 6);
@@ -16,7 +17,7 @@ void Game::drawHUD()
         // На парковке вместо кубков — полоса здоровья босса.
         int bossHp = 0, bossMax = BOSS_HP;
         for (const Monster& bm : monsters) {
-            if (bm.type == 4 && !bm.dead) {
+            if (bm.type == 4) {
                 bossHp = bm.hp;
                 bossMax = bm.maxHp;
                 break;
@@ -80,7 +81,7 @@ void Game::drawHUD()
         if (bossDefeated) {
             float pulse = 0.5f + 0.5f * std::sin(timeSec * 5.0f);
             pixfont::drawTextCentered(
-                ren, VIEW_W / 2, 26, "К ДЖИПУ!", 1,
+                ren, VIEW_W / 2, 26, roofLevel ? "К ДВЕРИ!" : "К ДЖИПУ!", 1,
                 SDL_Color{255, 214, 130,
                           static_cast<Uint8>(170 + 70 * pulse)});
         }
@@ -131,7 +132,9 @@ void Game::drawHUD()
             SDL_RenderFillRect(ren, &shine);
         }
     }
-    std::string floorText = bossLevel
+    std::string floorText = roofLevel
+        ? "КРЫША ОСОБНЯКА"
+        : bossLevel
         ? "ПАРКОВКА"
         : sawmillLevel
               ? "ЛЕСОПИЛКА"
@@ -667,19 +670,19 @@ void Game::drawLevelSelectScreen()
 
     static const char* const levelNames[LEVEL_COUNT] = {
         "ОСОБНЯК", "ТЕХЭТАЖ", "ВЕСТИБЮЛЬ", "ПАРКОВКА", "ЛЕСОПИЛКА",
-        "ВОКЗАЛ", "ЗАБРОШЕННЫЙ ОСОБНЯК"
+        "ВОКЗАЛ", "ЗАБРОШЕННЫЙ ОСОБНЯК", "КРЫША ОСОБНЯКА"
     };
     for (int i = 0; i < LEVEL_COUNT; ++i) {
         bool sel = (i == levelSelectIndex);
-        int y = 64 + i * 17;
+        int y = 60 + i * 15;
 
         if (sel) {
             SDL_SetRenderDrawColor(ren, 30, 74, 88, 220);
-            SDL_Rect hl{VIEW_W / 2 - 150, y - 5, 300, 17};
+            SDL_Rect hl{VIEW_W / 2 - 150, y - 4, 300, 15};
             SDL_RenderFillRect(ren, &hl);
             SDL_SetRenderDrawColor(ren, 100, 224, 240, 255);
-            SDL_Rect hlTop{VIEW_W / 2 - 150, y - 5, 300, 1};
-            SDL_Rect hlBot{VIEW_W / 2 - 150, y + 11, 300, 1};
+            SDL_Rect hlTop{VIEW_W / 2 - 150, y - 4, 300, 1};
+            SDL_Rect hlBot{VIEW_W / 2 - 150, y + 10, 300, 1};
             SDL_RenderFillRect(ren, &hlTop);
             SDL_RenderFillRect(ren, &hlBot);
         }
@@ -718,15 +721,18 @@ void Game::drawWinScreen()
     const bool sawmillWin = (levelIndex == 4);
     const bool stationWin = (levelIndex == 5);
     const bool mansionWin = (levelIndex == 6);
+    const bool roofWin = (levelIndex == 7);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 80,
-                              mansionWin  ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              roofWin     ? "ЛЁХА ОТВЕТИЛ ЗА ВСЁ!"
+                              : mansionWin ? "ОСОБНЯК ПРОЙДЕН!"
                               : stationWin ? "ВОКЗАЛ ПРОЙДЕН!"
                               : sawmillWin ? "ЛЕСОПИЛКА ПРОЙДЕНА!"
                               : bossWin    ? "БОСС ПОВЕРЖЕН!"
                                            : "КОЛЯН ВЫБРАЛСЯ!", 3,
                               SDL_Color{255, 226, 140, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 124,
-                              mansionWin  ? "ЗАБРОШЕННЫЙ ОСОБНЯК"
+                              roofWin     ? "КРЫША ЗАБРОШЕННОГО ОСОБНЯКА"
+                              : mansionWin ? "ЗАБРОШЕННЫЙ ОСОБНЯК"
                               : stationWin ? "ЗАБРОШЕННЫЙ ВОКЗАЛ"
                               : sawmillWin ? "ЗАБРОШЕННАЯ ЛЕСОПИЛКА"
                               : bossWin  ? "КОЛЯН УЕХАЛ НА ДЖИПЕ"
@@ -739,7 +745,7 @@ void Game::drawWinScreen()
                                              : "R - ИГРАТЬ СНОВА", 2,
                                   SDL_Color{255, 232, 170, 255});
     }
-    std::string stats = bossWin
+    std::string stats = (bossWin || roofWin)
         ? "ОЧКИ: " + std::to_string(score) +
               "   МОНСТРОВ: " + std::to_string(kills)
         : "КУБКИ 3/3   ОЧКИ: " + std::to_string(score) +
@@ -1391,7 +1397,9 @@ void Game::drawGameOverScreen()
     pixfont::drawTextCentered(ren, VIEW_W / 2, 76, "ИГРА ОКОНЧЕНА", 3,
                               SDL_Color{232, 96, 92, 255});
     pixfont::drawTextCentered(ren, VIEW_W / 2, 120,
-                              levelIndex == 6
+                              levelIndex == 7
+                                  ? "КОЛЯН ПОГИБ НА КРЫШЕ ОСОБНЯКА"
+                              : levelIndex == 6
                                   ? "КОЛЯН ПОГИБ В ЗАБРОШЕННОМ ОСОБНЯКЕ"
                               : levelIndex == 5
                                   ? "КОЛЯН ПОГИБ НА ЗАБРОШЕННОМ ВОКЗАЛЕ"

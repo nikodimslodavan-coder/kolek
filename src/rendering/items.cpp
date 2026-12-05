@@ -14,6 +14,74 @@ void Game::drawDoor()
     int w = static_cast<int>(door.w);
     int h = static_cast<int>(door.h);
     if (x < -80 || x > VIEW_W + 40) return;
+    // На крыше особняка — стальная дверь на лестницу. Она открыта только
+    // после победы над финальным гигантом.
+    if (levelIndex == 7) {
+        bool unlocked = bossDefeated;
+        SDL_SetRenderDrawColor(ren, 16, 18, 26, 255);
+        SDL_Rect frame{x - 3, y - 3, w + 6, h + 6};
+        SDL_RenderFillRect(ren, &frame);
+        SDL_SetRenderDrawColor(ren, 58, 64, 80, 255);
+        SDL_Rect panel{x, y, w, h};
+        SDL_RenderFillRect(ren, &panel);
+
+        // Вертикальные рёбра и заклёпки.
+        SDL_SetRenderDrawColor(ren, 38, 42, 54, 255);
+        for (int i = 1; i <= 3; ++i) {
+            SDL_Rect rib{x + i * w / 4 - 1, y + 2, 2, h - 4};
+            SDL_RenderFillRect(ren, &rib);
+        }
+        for (int i = 0; i < 3; ++i) {
+            fillCircle(x + 4, y + 6 + i * 10, 1,
+                       SDL_Color{126, 134, 154, 255});
+            fillCircle(x + w - 5, y + 6 + i * 10, 1,
+                       SDL_Color{126, 134, 154, 255});
+        }
+
+        // Окошко с тёплым светом, когда дверь открыта.
+        SDL_SetRenderDrawColor(ren, 14, 16, 22, 255);
+        SDL_Rect win{x + 8, y + 5, w - 16, 8};
+        SDL_RenderFillRect(ren, &win);
+        SDL_SetRenderDrawColor(ren,
+                               unlocked ? 255 : 46,
+                               unlocked ? 214 : 52,
+                               unlocked ? 110 : 58, 255);
+        SDL_Rect winLit{x + 9, y + 6, w - 18, 6};
+        SDL_RenderFillRect(ren, &winLit);
+        SDL_SetRenderDrawColor(ren, 92, 80, 60, 255);
+        SDL_RenderDrawLine(ren, x + w / 2, y + 5, x + w / 2, y + 12);
+
+        // Ручка и лампа над дверью.
+        fillCircle(x + w - 8, y + h / 2 + 4, 2,
+                   SDL_Color{172, 150, 92, 255});
+        float pulse = 0.5f + 0.5f * std::sin(timeSec * 4.0f);
+        fillCircle(x + w / 2, y - 6, 2,
+                   unlocked ? SDL_Color{120, 240, 130,
+                                        static_cast<Uint8>(160 + 90 * pulse)}
+                            : SDL_Color{230, 62, 58,
+                                        static_cast<Uint8>(150 + 80 * pulse)});
+
+        if (unlocked) {
+            addLight(door.x + door.w * 0.5f, door.y + door.h * 0.5f,
+                     90.0f, SDL_Color{255, 210, 110, 255},
+                     55.0f + 45.0f * pulse);
+            SDL_SetRenderDrawColor(ren, 255, 226, 140,
+                                   static_cast<Uint8>(80 + pulse * 90));
+            SDL_Rect glowLine{x + 2, y + 1, w - 4, 1};
+            SDL_Rect glowSide{x + 1, y + 2, 1, h - 4};
+            SDL_RenderFillRect(ren, &glowLine);
+            SDL_RenderFillRect(ren, &glowSide);
+        } else {
+            // Навесной замок, пока гигант жив.
+            SDL_SetRenderDrawColor(ren, 176, 150, 82, 255);
+            SDL_Rect lock{x + w / 2 - 4, y + h / 2 - 2, 8, 7};
+            SDL_RenderFillRect(ren, &lock);
+            SDL_SetRenderDrawColor(ren, 60, 52, 34, 255);
+            SDL_Rect keyhole{x + w / 2 - 1, y + h / 2, 2, 3};
+            SDL_RenderFillRect(ren, &keyhole);
+        }
+        return;
+    }
     // На лесопилке — тяжёлая ржавая дверь с зарешёченным окошком.
     if (levelIndex == 4) {
         bool unlocked = (cupsGot >= static_cast<int>(cups.size()));

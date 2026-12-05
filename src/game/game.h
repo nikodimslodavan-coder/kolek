@@ -163,6 +163,7 @@ struct Game {
     void spawnFallingSuitcase();
     void spawnMansionSuitcase();
     void throwBossGrenade(const Body& b);
+    void throwBossGrenade4(const Body& b);
     void throwWindowGrenade(const Body& b);
     void explodeGrenade(const Grenade& g);
     void updateWeapon(float dt, const Input& in);
@@ -245,6 +246,7 @@ struct Game {
     void drawSawmillWallpaper();
     void drawStationWallpaper();
     void drawMansionWallpaper();
+    void drawRoofWallpaper();
     void drawTiles();
     void drawBrick(int x, int y, int tx, int ty);
     void drawFloorTile(int x, int y, int tx, int ty);

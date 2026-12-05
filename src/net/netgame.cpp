@@ -1059,7 +1059,7 @@ void Game::handleNetEvent(const NetEvent& ev)
         if (f.size() < 2) return;
         int level = toInt(f[1]);
         if (level != levelIndex || state != ST_PLAY) return;
-        if (levelIndex == 3 && !bossDefeated) return;
+        if ((levelIndex == 3 || levelIndex == 7) && !bossDefeated) return;
         if (cupsGot < static_cast<int>(cups.size())) return;
         advanceLevel();
         return;

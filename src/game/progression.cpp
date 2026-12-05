@@ -82,8 +82,8 @@ void Game::checkPickups()
 void Game::checkDoor(float dt)
 {
     if (door.w <= 0) return;
-    // Джип на парковке открыт только после победы над боссом.
-    if (levelIndex == 3 && !bossDefeated) {
+    // Джип на парковке и дверь на крыше открыты только после победы над боссом.
+    if ((levelIndex == 3 || levelIndex == 7) && !bossDefeated) {
         winDelay = 0;
         return;
     }
@@ -177,6 +177,12 @@ void Game::beginSlides(int nextLevel)
     if (levelIndex == 5 && nextLevel == 6) {
         slideTexts.push_back("ОТСЮДА ОДНА ДОРОГА, ДО ЗАБРОШЕННОГО ОСОБНЯКА");
         slideTexts.push_back("БОЛЬШЕ БЕЖАТЬ НЕКУДА");
+    }
+
+    // На крыше особняка Коляна ждёт последний бой с гигантом с парковки.
+    if (levelIndex == 6 && nextLevel == 7) {
+        slideTexts.push_back("С КРЫШИ СЛЫШЕН ЗНАКОМЫЙ РЁВ");
+        slideTexts.push_back("ГИГАНТ С ПАРКОВКИ ЖДАЛ ТЕБЯ ЗДЕСЬ ВСЁ ЭТО ВРЕМЯ");
     }
 
     if (slideTexts.empty()) {

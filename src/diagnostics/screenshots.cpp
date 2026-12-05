@@ -563,6 +563,44 @@ void Game::makeScenarios()
     screenshot("shot_mansion_door.bmp");
     SDL_RenderPresent(ren);
 
+    // 6m — крыша особняка: финальный гигант, площадки и гранаты крестом
+    resetWorld(7);
+    state = ST_PLAY;
+    player.x = 39 * 16.0f + 3.0f;
+    player.y = 7 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    for (Monster& m : monsters) {
+        if (m.type == 4) {
+            m.anim = 1.1f;
+            m.hp = 96;
+            throwBossGrenade4(m.b);
+        }
+    }
+    updateGrenades(0.30f);
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6n — дверь на крыше после победы над гигантом
+    resetWorld(7);
+    state = ST_PLAY;
+    monsters.clear();
+    bossDefeated = true;
+    player.x = 73 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_door.bmp");
+    SDL_RenderPresent(ren);
+
     // 6l — два слайда после вокзала: дорога к особняку и «бежать некуда»
     resetWorld(5);
     beginSlides(6);
@@ -575,12 +613,13 @@ void Game::makeScenarios()
     screenshot("shot_slide_nowhere.bmp");
     SDL_RenderPresent(ren);
 
-    // 7 — победа в заброшенном особняке
-    resetWorld(6);
+    // 7 — победа на крыше заброшенного особняка
+    resetWorld(7);
     monsters.clear();
+    bossDefeated = true;
     state = ST_WIN;
-    kills = 12;
-    score = 30000;
+    kills = 13;
+    score = 35000;
     spawnConfetti();
     spawnConfetti();
     for (int i = 0; i < 75; ++i) updateParticles(1.0f / 60.0f);
