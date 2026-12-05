@@ -71,7 +71,8 @@ void Game::checkPickups()
             score += JEWEL_SCORE[jw.type];
             SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
                             : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
-                                             : SDL_Color{255, 215, 120, 255};
+                            : (jw.type == 2) ? SDL_Color{255, 215, 120, 255}
+                                             : SDL_Color{150, 230, 255, 255};
             addScorePopup(JEWEL_SCORE[jw.type], glint);
             spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 14, glint);
             if (netMode == NET_CLIENT) mpSendJewel(i);

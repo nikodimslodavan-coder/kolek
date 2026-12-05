@@ -606,6 +606,27 @@ void Game::makeScenarios()
     screenshot("shot_roof_broken.bmp");
     SDL_RenderPresent(ren);
 
+    // 6m3 — босс повержен: на крыше остались пять бриллиантов по 5000
+    resetWorld(7);
+    state = ST_PLAY;
+    score = 0;
+    player.x = 33 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    for (Monster& m : monsters) {
+        if (m.type == 4) {
+            for (int i = 0; i < BOSS8_HP; ++i) damageMonster(m, 1, 1.0f);
+        }
+    }
+    monsters.clear();
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_loot.bmp");
+    SDL_RenderPresent(ren);
+
     // 6n — дверь на крыше после победы над гигантом
     resetWorld(7);
     state = ST_PLAY;

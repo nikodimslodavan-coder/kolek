@@ -145,6 +145,7 @@ struct Game {
 
     bool init(SDL_Renderer* r);
     void resetWorld(int index);
+    int  spawnBossDiamonds(float cx, float feetY);
     void startGame();
     void assignBind(SDL_Scancode sc);
     void loadControls();

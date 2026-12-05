@@ -61,7 +61,8 @@ void Game::resetWorld(int index)
     }
 
     // украшения: девять случайных тайлов на твёрдом полу, по три каждого вида.
-    // На парковке с боссом и на крыше особняка наград нет — только бой.
+    // На парковке с боссом и на крыше особняка обычных наград нет — только
+    // бой; бриллианты выпадают отдельно, уже из поверженного босса.
     jewelry.clear();
     if (levelIndex != 3 && levelIndex != 7) {
     std::vector<RectF> spots;
@@ -523,6 +524,56 @@ void Game::resetWorld(int index)
     shake = hurtFlash = winDelay = 0;
     introTimer = 0;
     state = ST_PLAY;
+}
+
+int Game::spawnBossDiamonds(float cx, float feetY)
+{
+    // Из поверженного босса выпадают пять бриллиантов по 5000 очков.
+    // Раскладываем их веером по полу вокруг места гибели: выбираем ближайшие
+    // свободные точки, чтобы награда не застряла в стене или вентблоке.
+    if (lvl.w <= 0 || lvl.h <= 0) return 0;
+    if (feetY <= 0.0f) feetY = (lvl.h - 2) * 16.0f;
+    const float jy = feetY - 12.0f;
+
+    std::vector<float> freeX;
+    freeX.reserve(static_cast<size_t>(lvl.w) * 4);
+    for (float px = 10.0f; px <= lvl.w * 16.0f - 10.0f; px += 4.0f) {
+        if (!lvl.solidRect(px - 5.5f, jy, 11.0f, 12.0f))
+            freeX.push_back(px);
+    }
+
+    int spawned = 0;
+    while (spawned < DIAMOND_DROPS && !freeX.empty()) {
+        size_t best = 0;
+        float bestD = 1e30f;
+        for (size_t i = 0; i < freeX.size(); ++i) {
+            float d = std::fabs(freeX[i] - cx);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        float px = freeX[best];
+        freeX.erase(freeX.begin() + static_cast<int>(best));
+        // Соседние точки убираем, чтобы бриллианты не слипались в кучу.
+        for (size_t i = 0; i < freeX.size();) {
+            if (std::fabs(freeX[i] - px) < 12.0f)
+                freeX.erase(freeX.begin() + static_cast<int>(i));
+            else
+                ++i;
+        }
+
+        Jewel jw;
+        jw.x = px - 5.5f;
+        jw.y = jy;
+        jw.type = 3;
+        jw.phase = rndf(rngState, 0.0f, 6.28f);
+        jewelry.push_back(jw);
+        spawnSparkle(px, jy + 4.0f, 12, SDL_Color{150, 225, 255, 255});
+        spawnSparkle(px, jy + 4.0f, 6, SDL_Color{245, 252, 255, 255});
+        ++spawned;
+    }
+    return spawned;
 }
 
 void Game::startGame()

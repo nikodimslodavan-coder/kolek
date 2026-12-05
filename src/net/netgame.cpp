@@ -482,7 +482,8 @@ void Game::mpApplyRemoteJewel(int index)
     score += JEWEL_SCORE[jw.type];
     SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
                     : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
-                                     : SDL_Color{255, 215, 120, 255};
+                    : (jw.type == 2) ? SDL_Color{255, 215, 120, 255}
+                                     : SDL_Color{150, 230, 255, 255};
     addScorePopup(JEWEL_SCORE[jw.type], glint);
     spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 14, glint);
 }
@@ -553,6 +554,18 @@ void Game::mpApplyWorld(const std::string& data)
     if (f.size() < 11) return;
     if (toInt(f[1], -1) != levelIndex) return;
 
+    // Запоминаем, где стоял босс: если в этом снимке он погиб, из него
+    // нужно рассыпать бриллианты, как это сделал хост.
+    const bool bossWasDefeated = bossDefeated;
+    float bossDropX = 0.0f, bossDropFeet = 0.0f;
+    for (const Monster& m : monsters) {
+        if (m.type == 4) {
+            bossDropX = m.b.x + m.b.w * 0.5f;
+            bossDropFeet = m.b.y + m.b.h;
+            break;
+        }
+    }
+
     // Счёт и чашки только растут, поэтому берём максимум: так локальные
     // предсказания клиента не «отыгрывают» назад, когда придёт хост-снимок.
     // Кубки применяем до счёта: takeCup сам добавляет очки за найденный кубок.
@@ -568,6 +581,24 @@ void Game::mpApplyWorld(const std::string& data)
     score = std::max(score, toInt(f[2]));
     kills = std::max(kills, toInt(f[3]));
     if (toInt(f[5]) != 0) bossDefeated = true;
+
+    // Клиент не убивает босса сам: когда хост сообщил о победе, рассыпаем
+    // те же пять бриллиантов у последней известной позиции босса. Индексы
+    // совпадают с хостом (на аренах боссов других украшений нет).
+    if (!bossWasDefeated && bossDefeated) {
+        bool hasDiamonds = false;
+        for (const Jewel& jw : jewelry)
+            if (jw.type == 3) hasDiamonds = true;
+        if (!hasDiamonds) {
+            if (bossDropFeet <= 0.0f) {
+                int tx = lvl.w / 2, fy = 0;
+                while (fy < lvl.h && !lvl.solid(tx, fy)) ++fy;
+                bossDropFeet = (fy < lvl.h) ? fy * 16.0f : (lvl.h - 2) * 16.0f;
+            }
+            float dropX = (bossDropX > 0.0f) ? bossDropX : lvl.w * 8.0f;
+            spawnBossDiamonds(dropX, bossDropFeet);
+        }
+    }
 
     // Монстры: сопоставляем по типу и близости, чтобы сохранить плавную
     // интерполяцию и не терять эффекты попаданий.

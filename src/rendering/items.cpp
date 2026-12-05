@@ -407,7 +407,8 @@ void Game::drawJewelry()
 
         SDL_Color glow = (jw.type == 0) ? SDL_Color{150, 205, 255, 255}
                        : (jw.type == 1) ? SDL_Color{130, 240, 160, 255}
-                                        : SDL_Color{255, 210, 110, 255};
+                       : (jw.type == 2) ? SDL_Color{255, 210, 110, 255}
+                                        : SDL_Color{140, 225, 255, 255};
         addLight(jw.x + 5.0f, jw.y + 5.0f, 22.0f, glow, 34.0f);
     }
 }
@@ -437,7 +438,7 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         SDL_SetRenderDrawColor(ren, 220, 255, 230, 220);
         SDL_Rect gl{x + 4, yy + 4, 1, 2};
         SDL_RenderFillRect(ren, &gl);
-    } else {
+    } else if (type == 2) {
         // корона с рубином
         SDL_SetRenderDrawColor(ren, 246, 194, 62, 255);
         SDL_Rect base{x + 1, yy + 5, 9, 3};
@@ -453,6 +454,19 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         fillCircle(x + 8, yy + 7, 1, SDL_Color{110, 220, 140, 255});
         SDL_SetRenderDrawColor(ren, 255, 244, 190, 200);
         SDL_Rect gl{x + 2, yy + 5, 2, 1};
+        SDL_RenderFillRect(ren, &gl);
+    } else {
+        // бриллиант из поверженного босса: голубой ромб с белым бликом
+        fillTriangle(x + 5, yy, x + 1, yy + 4, x + 9, yy + 4,
+                     SDL_Color{188, 238, 255, 255});
+        fillTriangle(x + 1, yy + 4, x + 9, yy + 4, x + 5, yy + 11,
+                     SDL_Color{86, 168, 238, 255});
+        fillTriangle(x + 5, yy, x + 1, yy + 4, x + 5, yy + 4,
+                     SDL_Color{226, 248, 255, 255});
+        SDL_SetRenderDrawColor(ren, 60, 118, 196, 210);
+        SDL_RenderDrawLine(ren, x + 5, yy + 4, x + 5, yy + 10);
+        SDL_SetRenderDrawColor(ren, 248, 254, 255, 240);
+        SDL_Rect gl{x + 3, yy + 2, 2, 2};
         SDL_RenderFillRect(ren, &gl);
     }
 }

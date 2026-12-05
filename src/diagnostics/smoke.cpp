@@ -1216,7 +1216,8 @@ void Game::runSmoke()
     bool roofLoaded = false, roofSize = false, roofBoss = false;
     bool roofBossStats = false, roofPlatforms = false;
     bool roofDoorLocked = false, roofGrenade4 = false;
-    bool roofBossBreaks = false, roofFinalWin = false;
+    bool roofBossBreaks = false, roofDiamonds = false;
+    bool roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
     int stationW = 0, stationH = 0;
@@ -1745,6 +1746,28 @@ void Game::runSmoke()
                                 damageMonster(monsters[roofBossIdx], 1, 1.0f);
                             roofBossDead =
                                 (monsters[roofBossIdx].dead && bossDefeated);
+                            // Из босса должны выпасть пять бриллиантов по 5000.
+                            int diamondCount = 0, diamondSum = 0;
+                            for (const Jewel& jw : jewelry) {
+                                if (jw.type != 3) continue;
+                                ++diamondCount;
+                                diamondSum += JEWEL_SCORE[jw.type];
+                            }
+                            int beforeDiamonds = score;
+                            for (const Jewel& jw : jewelry) {
+                                if (jw.type != 3 || jw.taken) continue;
+                                player.x = jw.x - 1.0f;
+                                player.y = jw.y - 1.0f;
+                                player.vx = player.vy = 0;
+                                player.grounded = true;
+                                checkPickups();
+                            }
+                            roofDiamonds =
+                                (diamondCount == DIAMOND_DROPS &&
+                                 diamondSum ==
+                                     DIAMOND_DROPS * DIAMOND_SCORE &&
+                                 score - beforeDiamonds ==
+                                     DIAMOND_DROPS * DIAMOND_SCORE);
                         }
                         player.x = door.x + 8.0f;
                         player.y = door.y + door.h - PLAYER_H;
@@ -1817,14 +1840,14 @@ void Game::runSmoke()
                 ? 1
                 : 0);
     SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
-            "grenades4=%d breaks=%d finalwin=%d ok=%d",
+            "grenades4=%d breaks=%d diamonds=%d finalwin=%d ok=%d",
             roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
             roofPlatformTiles, roofDoorLocked ? 1 : 0,
             roofGrenade4 ? 1 : 0, roofBossBreaks ? 1 : 0,
-            roofFinalWin ? 1 : 0,
+            roofDiamonds ? 1 : 0, roofFinalWin ? 1 : 0,
             (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
              roofDoorLocked && roofGrenade4 && roofBossBreaks &&
-             roofFinalWin)
+             roofDiamonds && roofFinalWin)
                 ? 1
                 : 0);
 
@@ -2279,7 +2302,7 @@ void Game::runSmoke()
               mansionSuitcase && mansionScaling && mansionToRoof &&
               roofLoaded && roofSize && roofBossStats && roofPlatforms &&
               roofDoorLocked && roofGrenade4 && roofBossBreaks &&
-              roofFinalWin &&
+              roofDiamonds && roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }
