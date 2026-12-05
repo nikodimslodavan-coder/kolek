@@ -1216,7 +1216,7 @@ void Game::runSmoke()
     bool roofLoaded = false, roofSize = false, roofBoss = false;
     bool roofBossStats = false, roofPlatforms = false;
     bool roofDoorLocked = false, roofGrenade4 = false;
-    bool roofFinalWin = false;
+    bool roofBossBreaks = false, roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
     int stationW = 0, stationH = 0;
@@ -1732,7 +1732,16 @@ void Game::runSmoke()
                             }
                         bool roofBossDead = false;
                         if (roofBossIdx >= 0) {
-                            for (int i = 0; i < BOSS8_HP; ++i)
+                            // Ровно на половине здоровья экзоскелет ломается:
+                            // хитбокс сжимается до роста Коляна.
+                            for (int i = 0; i < BOSS8_HP / 2; ++i)
+                                damageMonster(monsters[roofBossIdx], 1, 1.0f);
+                            const Monster& rb = monsters[roofBossIdx];
+                            roofBossBreaks =
+                                (rb.hp * 2 <= rb.maxHp &&
+                                 std::fabs(rb.b.w - 10.0f) < 0.01f &&
+                                 std::fabs(rb.b.h - PLAYER_H) < 0.01f);
+                            for (int i = 0; i < BOSS8_HP / 2; ++i)
                                 damageMonster(monsters[roofBossIdx], 1, 1.0f);
                             roofBossDead =
                                 (monsters[roofBossIdx].dead && bossDefeated);
@@ -1808,12 +1817,14 @@ void Game::runSmoke()
                 ? 1
                 : 0);
     SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
-            "grenades4=%d finalwin=%d ok=%d",
+            "grenades4=%d breaks=%d finalwin=%d ok=%d",
             roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
             roofPlatformTiles, roofDoorLocked ? 1 : 0,
-            roofGrenade4 ? 1 : 0, roofFinalWin ? 1 : 0,
+            roofGrenade4 ? 1 : 0, roofBossBreaks ? 1 : 0,
+            roofFinalWin ? 1 : 0,
             (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
-             roofDoorLocked && roofGrenade4 && roofFinalWin)
+             roofDoorLocked && roofGrenade4 && roofBossBreaks &&
+             roofFinalWin)
                 ? 1
                 : 0);
 
@@ -2267,7 +2278,8 @@ void Game::runSmoke()
               mansionMonstersOk && mansionSpidersEveryFloor &&
               mansionSuitcase && mansionScaling && mansionToRoof &&
               roofLoaded && roofSize && roofBossStats && roofPlatforms &&
-              roofDoorLocked && roofGrenade4 && roofFinalWin &&
+              roofDoorLocked && roofGrenade4 && roofBossBreaks &&
+              roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

@@ -585,6 +585,27 @@ void Game::makeScenarios()
     screenshot("shot_roof.bmp");
     SDL_RenderPresent(ren);
 
+    // 6m2 — экзоскелет сломан на половине здоровья: остался маленький пилот
+    resetWorld(7);
+    state = ST_PLAY;
+    player.x = 33 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    for (Monster& m : monsters) {
+        if (m.type == 4) {
+            m.anim = 1.1f;
+            for (int i = 0; i < BOSS8_HP / 2; ++i)
+                damageMonster(m, 1, 1.0f);
+        }
+    }
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_broken.bmp");
+    SDL_RenderPresent(ren);
+
     // 6n — дверь на крыше после победы над гигантом
     resetWorld(7);
     state = ST_PLAY;

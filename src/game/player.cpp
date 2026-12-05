@@ -299,6 +299,40 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
     if (m.type != 4)
         m.b.vx += (dirX >= 0.0f ? 1.0f : -1.0f) * 24.0f;
 
+    // Финальный экзоскелет ломается ровно на половине здоровья: броня
+    // разлетается, и на арене остаётся маленький пилот ростом с Коляна.
+    // Хитбокс тоже сжимается до человеческого, но ноги остаются на полу.
+    if (m.type == 4 && levelIndex == 7 && m.hp > 0 &&
+        m.hp * 2 <= m.maxHp && m.b.w > 16.0f) {
+        const float feet = m.b.y + m.b.h;
+        const float cx = m.b.x + m.b.w * 0.5f;
+        const float oldH = m.b.h;
+        m.b.w = 10.0f;
+        m.b.h = PLAYER_H;
+        m.b.x = cx - m.b.w * 0.5f;
+        m.b.y = feet - m.b.h;
+        m.b.vx = 0.0f;
+        m.b.vy = 0.0f;
+        m.b.grounded = true;
+        shake = std::max(shake, 0.7f);
+        spawnSparkle(cx, feet - oldH * 0.55f, 34,
+                     SDL_Color{196, 206, 226, 255});
+        spawnSparkle(cx, feet - oldH * 0.55f, 20,
+                     SDL_Color{255, 170, 70, 255});
+        for (int i = 0; i < 10; ++i) {
+            Particle p;
+            p.x = cx + rndf(rngState, -16.0f, 16.0f);
+            p.y = feet - rndf(rngState, 8.0f, oldH);
+            p.vx = rndf(rngState, -110.0f, 110.0f);
+            p.vy = rndf(rngState, -190.0f, -30.0f);
+            p.life = p.maxLife = rndf(rngState, 0.4f, 0.85f);
+            p.size = 2;
+            p.grav = 620.0f;
+            p.color = SDL_Color{154, 164, 184, 255};
+            parts.push_back(p);
+        }
+    }
+
     if (m.hp <= 0) {
         m.dead = true;
         ++kills;

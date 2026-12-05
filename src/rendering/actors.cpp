@@ -536,6 +536,67 @@ void Game::drawRoofBoss(const Monster& m)
     if (b.x + b.w + 120.0f < camX || b.x - 120.0f > camX + VIEW_W) return;
     if (b.y + b.h < camY - 60.0f || b.y > camY + VIEW_H + 60.0f) return;
 
+    // Вторая фаза: экзоскелет сломан, остался только маленький пилот.
+    const bool broken = (m.maxHp > 0 && m.hp * 2 <= m.maxHp &&
+                         b.h <= 40.0f);
+    if (broken) {
+        const float kx = b.w / 10.0f;
+        const float ky = b.h / 30.0f;
+        auto pp = [&](float rx, float ry, float rw, float rh, SDL_Color c) {
+            fillW(b.x + rx * kx, b.y + ry * ky, rw * kx, rh * ky, c);
+        };
+        const SDL_Color pilotCoat{158, 54, 50, 255};
+        const SDL_Color pilotCoatDark{112, 34, 36, 255};
+        const SDL_Color pilotPants{58, 54, 72, 255};
+        const SDL_Color skin{238, 190, 150, 255};
+        const SDL_Color hair{28, 22, 22, 255};
+        const SDL_Color cap{30, 26, 30, 255};
+        const SDL_Color chain{226, 196, 96, 255};
+        const int dir2 = b.facing;
+
+        // Тень.
+        if (b.grounded)
+            pp(-1.0f, 28.8f, 12.0f, 1.6f, SDL_Color{0, 0, 0, 80});
+        // Ноги и ботинки.
+        pp(2.5f, 20.0f, 2.0f, 8.0f, pilotPants);
+        pp(5.5f, 20.0f, 2.0f, 8.0f, pilotPants);
+        pp(1.5f, 27.5f, 3.5f, 2.5f, SDL_Color{26, 24, 30, 255});
+        pp(5.0f, 27.5f, 3.5f, 2.5f, SDL_Color{26, 24, 30, 255});
+        // Куртка, ремень и руки.
+        pp(1.5f, 9.0f, 7.0f, 11.0f, pilotCoat);
+        pp(1.5f, 9.0f, 1.5f, 11.0f, pilotCoatDark);
+        pp(1.5f, 18.5f, 7.0f, 1.0f, SDL_Color{38, 30, 30, 255});
+        pp(0.0f, 11.5f, 1.5f, 7.0f, pilotCoatDark);
+        pp(8.5f, 11.5f, 1.5f, 7.0f, pilotCoat);
+        pp(0.0f, 18.0f, 1.5f, 1.5f, skin);
+        pp(8.5f, 18.0f, 1.5f, 1.5f, skin);
+        // Шарф-акцент и золотая цепь.
+        pp(1.0f, 9.0f, 8.0f, 1.5f, chain);
+        pp(3.5f, 12.5f, 3.0f, 1.0f, chain);
+        // Голова, кепка и глаз.
+        pp(1.5f, 3.0f, 7.0f, 6.0f, skin);
+        pp(1.0f, 1.5f, 8.0f, 2.0f, hair);
+        pp(1.0f, 0.5f, 8.0f, 2.0f, cap);
+        pp(dir2 > 0 ? 7.5f : 0.5f, 2.5f, 2.0f, 1.0f, cap);
+        pp(dir2 > 0 ? 6.0f : 2.5f, 5.0f, 1.2f, 1.5f,
+           SDL_Color{30, 26, 28, 255});
+        // Злая ухмылка.
+        pp(dir2 > 0 ? 4.5f : 3.5f, 7.2f, 2.5f, 0.8f,
+           SDL_Color{150, 80, 74, 255});
+
+        addLight(b.x + b.w * 0.5f, b.y + b.h * 0.5f, 26.0f,
+                 SDL_Color{190, 54, 66, 255}, 9.0f);
+
+        if (m.hurtFlash > 0.0f) {
+            SDL_SetRenderDrawColor(ren, 255, 228, 220, 90);
+            SDL_Rect flash{sx(b.x), sy(b.y),
+                           static_cast<int>(b.w),
+                           static_cast<int>(b.h)};
+            SDL_RenderFillRect(ren, &flash);
+        }
+        return;
+    }
+
     const float sc = b.w / 80.0f;
     const int dir = b.facing;
     const int step = (static_cast<int>(m.anim * 2.0f) % 2 == 0) ? 1 : 0;
