@@ -411,6 +411,13 @@ void Game::drawDoberman(const Monster& m)
 
 void Game::drawBoss(const Monster& m)
 {
+    // На крыше тот же босс, но в экзоскелете: маленький пилот в огромной
+    // бронированной машине. Базовую фигуру гиганта здесь не рисуем.
+    if (levelIndex == 7) {
+        drawRoofBoss(m);
+        return;
+    }
+
     const Body& b = m.b;
     if (b.x + b.w + 90.0f < camX || b.x - 90.0f > camX + VIEW_W) return;
     if (b.y + b.h < camY - 40.0f || b.y > camY + VIEW_H + 40.0f) return;
@@ -510,6 +517,166 @@ void Game::drawBoss(const Monster& m)
     if (!m.dead)
         addLight(b.x + (dir > 0 ? b.w - 14.0f : 14.0f),
                  b.y + 22.0f, 26.0f, SDL_Color{255, 70, 54, 255}, 22.0f);
+
+    if (m.hurtFlash > 0.0f) {
+        SDL_SetRenderDrawColor(ren, 255, 228, 220, 80);
+        SDL_Rect flash{sx(b.x) + 1, sy(b.y) + 1,
+                       static_cast<int>(b.w) - 2, static_cast<int>(b.h) - 2};
+        SDL_RenderFillRect(ren, &flash);
+    }
+}
+
+void Game::drawRoofBoss(const Monster& m)
+{
+    // Финальный босс — не гигантский браток, а маленький человек ростом с
+    // Коляна внутри огромного экзоскелета. Пилот в красной куртке сидит в
+    // открытой кабине, а стальные ноги, клешни и гранатомёт делают машину
+    // ростом с прежнего гиганта (32 x 96 px).
+    const Body& b = m.b;
+    if (b.x + b.w + 120.0f < camX || b.x - 120.0f > camX + VIEW_W) return;
+    if (b.y + b.h < camY - 60.0f || b.y > camY + VIEW_H + 60.0f) return;
+
+    const float sc = b.w / 80.0f;
+    const int dir = b.facing;
+    const int step = (static_cast<int>(m.anim * 2.0f) % 2 == 0) ? 1 : 0;
+    const int breath = (static_cast<int>(m.anim * 3.0f) % 2 == 0) ? 0 : 1;
+
+    auto part = [&](float rx, float ry, float rw, float rh, SDL_Color c) {
+        fillW(b.x + rx * sc, b.y + ry * sc, rw * sc, rh * sc, c);
+    };
+
+    const SDL_Color steel{96, 102, 120, 255};
+    const SDL_Color steelDark{50, 54, 68, 255};
+    const SDL_Color steelLight{148, 156, 176, 255};
+    const SDL_Color steelEdge{178, 186, 206, 255};
+    const SDL_Color piston{188, 196, 212, 255};
+    const SDL_Color rust{126, 76, 44, 255};
+    const SDL_Color cockpit{14, 16, 24, 255};
+    const SDL_Color hazard{214, 176, 72, 255};
+
+    // Пилот — тот же маленький человек, что и Колян, только в красной
+    // куртке и кепке. В кабине он кажется крошечным.
+    const SDL_Color pilotCoat{158, 54, 50, 255};
+    const SDL_Color pilotCoatDark{112, 34, 36, 255};
+    const SDL_Color pilotPants{58, 54, 72, 255};
+    const SDL_Color skin{238, 190, 150, 255};
+    const SDL_Color hair{28, 22, 22, 255};
+    const SDL_Color cap{30, 26, 30, 255};
+    const SDL_Color chain{226, 196, 96, 255};
+
+    const float pulse = 0.5f + 0.5f * std::sin(timeSec * 4.0f);
+
+    // Тень под машиной.
+    part(-6.0f, 232.0f, 92.0f, 6.0f, SDL_Color{0, 0, 0, 95});
+
+    // Механические ступни.
+    part(0.0f + step * 2.0f, 218.0f, 32.0f, 14.0f, steelDark);
+    part(2.0f + step * 2.0f, 220.0f, 28.0f, 8.0f, steel);
+    part(0.0f + step * 2.0f, 230.0f, 34.0f, 5.0f, SDL_Color{18, 18, 24, 255});
+    part(48.0f - step * 2.0f, 218.0f, 32.0f, 14.0f, steelDark);
+    part(50.0f - step * 2.0f, 220.0f, 28.0f, 8.0f, steel);
+    part(46.0f - step * 2.0f, 230.0f, 34.0f, 5.0f, SDL_Color{18, 18, 24, 255});
+    // Пальцы-захваты на носках.
+    part(-2.0f + step * 2.0f, 226.0f, 8.0f, 6.0f, steelLight);
+    part(74.0f - step * 2.0f, 226.0f, 8.0f, 6.0f, steelLight);
+
+    // Гидравлические ноги.
+    part(6.0f, 152.0f, 22.0f, 68.0f, steelDark);
+    part(9.0f, 156.0f, 16.0f, 58.0f, steel);
+    part(23.0f, 160.0f, 4.0f, 50.0f, piston);
+    part(4.0f, 172.0f, 26.0f, 8.0f, steelLight);
+    part(52.0f, 152.0f, 22.0f, 68.0f, steelDark);
+    part(55.0f, 156.0f, 16.0f, 58.0f, steel);
+    part(53.0f, 160.0f, 4.0f, 50.0f, piston);
+    part(50.0f, 172.0f, 26.0f, 8.0f, steelLight);
+
+    // Тазовый блок.
+    part(16.0f, 140.0f, 48.0f, 16.0f, steelDark);
+    part(20.0f, 142.0f, 40.0f, 6.0f, steelLight);
+    part(20.0f, 148.0f, 40.0f, 3.0f, hazard);
+
+    // Корпус-рама.
+    part(8.0f, 56.0f, 64.0f, 90.0f, steelDark);
+    part(12.0f, 60.0f, 56.0f, 82.0f, steel);
+    part(8.0f, 56.0f, 8.0f, 90.0f, steelLight);
+    part(64.0f, 56.0f, 8.0f, 90.0f, steelLight);
+
+    // Открытая кабина: тёмный проём, в котором стоит пилот.
+    part(22.0f, 62.0f, 36.0f, 78.0f, cockpit);
+    part(24.0f, 64.0f, 32.0f, 74.0f, SDL_Color{24, 27, 37, 255});
+    part(20.0f, 60.0f, 40.0f, 4.0f, steelEdge);
+    part(20.0f, 138.0f, 40.0f, 4.0f, steelEdge);
+
+    // --- пилот ростом с Коляна ---
+    part(33.0f, 68.0f, 14.0f, 14.0f, skin);
+    part(32.0f, 66.0f, 16.0f, 4.0f, hair);
+    part(31.0f, 63.0f, 18.0f, 5.0f, cap);
+    part(dir > 0 ? 46.0f : 27.0f, 65.0f, 6.0f, 3.0f, cap);
+    float eyeX = (dir > 0) ? 42.0f : 34.0f;
+    part(eyeX, 74.0f, 3.0f, 2.0f, SDL_Color{30, 26, 28, 255});
+    part(dir > 0 ? 40.0f : 34.0f, 78.0f, 6.0f, 1.0f,
+         SDL_Color{150, 80, 74, 255});
+    // Красная куртка, золотая цепь и руки на рычагах.
+    part(30.0f, 82.0f, 20.0f, 30.0f, pilotCoat);
+    part(30.0f, 82.0f, 4.0f, 30.0f, pilotCoatDark);
+    part(32.0f, 86.0f, 3.0f, 14.0f, chain);
+    part(26.0f, 86.0f, 5.0f, 24.0f, pilotCoatDark);
+    part(49.0f, 86.0f, 5.0f, 24.0f, pilotCoat);
+    part(25.0f, 106.0f, 7.0f, 5.0f, skin);
+    part(48.0f, 106.0f, 7.0f, 5.0f, skin);
+    // Ремни безопасности.
+    part(29.0f, 88.0f, 22.0f, 2.0f, SDL_Color{30, 30, 38, 255});
+    part(29.0f, 108.0f, 22.0f, 2.0f, SDL_Color{30, 30, 38, 255});
+    // Ноги и ботинки.
+    part(32.0f, 112.0f, 7.0f, 22.0f, pilotPants);
+    part(41.0f, 112.0f, 7.0f, 22.0f, pilotPants);
+    part(30.0f, 132.0f, 10.0f, 5.0f, SDL_Color{26, 24, 30, 255});
+    part(40.0f, 132.0f, 10.0f, 5.0f, SDL_Color{26, 24, 30, 255});
+
+    // Наплечники.
+    part(-2.0f, 48.0f, 22.0f, 24.0f, steelLight);
+    part(60.0f, 48.0f, 22.0f, 24.0f, steelLight);
+    part(-2.0f, 48.0f, 22.0f, 4.0f, steelEdge);
+    part(60.0f, 48.0f, 22.0f, 4.0f, steelEdge);
+    part(4.0f, 52.0f, 6.0f, 6.0f, rust);
+    part(70.0f, 52.0f, 6.0f, 6.0f, rust);
+
+    // Защитная дуга над кабиной и маячок.
+    part(22.0f, 26.0f, 36.0f, 5.0f, steelLight);
+    part(22.0f, 26.0f, 4.0f, 40.0f, steelDark);
+    part(54.0f, 26.0f, 4.0f, 40.0f, steelDark);
+    part(37.0f, 18.0f, 6.0f, 10.0f, steel);
+    part(38.0f, 13.0f, 4.0f, 5.0f,
+         SDL_Color{255, 90, 66, static_cast<Uint8>(130 + 120 * pulse)});
+
+    // Руки: дальняя тёмная, ближняя с гранатомётом.
+    if (dir > 0) {
+        part(0.0f, 66.0f, 7.0f, 52.0f, steelDark);
+        part(0.0f, 110.0f, 14.0f, 14.0f, steelDark);
+        part(-4.0f, 110.0f, 10.0f, 5.0f, steelDark);
+        part(-4.0f, 118.0f, 10.0f, 5.0f, steelDark);
+        part(66.0f, 66.0f, 8.0f, 46.0f, steel);
+        part(66.0f, 104.0f, 14.0f, 16.0f, steelLight);
+        part(78.0f, 108.0f, 20.0f, 9.0f, steelDark);
+        part(96.0f, 110.0f, 5.0f, 5.0f, hazard);
+    } else {
+        part(73.0f, 66.0f, 7.0f, 52.0f, steelDark);
+        part(66.0f, 110.0f, 14.0f, 14.0f, steelDark);
+        part(74.0f, 110.0f, 10.0f, 5.0f, steelDark);
+        part(74.0f, 118.0f, 10.0f, 5.0f, steelDark);
+        part(6.0f, 66.0f, 8.0f, 46.0f, steel);
+        part(6.0f, 104.0f, 14.0f, 16.0f, steelLight);
+        part(-18.0f, 108.0f, 20.0f, 9.0f, steelDark);
+        part(-21.0f, 110.0f, 5.0f, 5.0f, hazard);
+    }
+
+    // Выхлоп и красная подсветка кабины.
+    float bob = static_cast<float>(breath);
+    part(70.0f, 148.0f + bob, 8.0f, 4.0f, SDL_Color{70, 68, 80, 150});
+    addLight(b.x + b.w * 0.5f, b.y + 36.0f, 52.0f,
+             SDL_Color{190, 54, 66, 255}, 18.0f + 10.0f * pulse);
+    addLight(b.x + b.w * 0.5f, b.y + 8.0f, 18.0f,
+             SDL_Color{255, 80, 60, 255}, 14.0f + 10.0f * pulse);
 
     if (m.hurtFlash > 0.0f) {
         SDL_SetRenderDrawColor(ren, 255, 228, 220, 80);

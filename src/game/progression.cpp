@@ -181,8 +181,8 @@ void Game::beginSlides(int nextLevel)
 
     // На крыше особняка Коляна ждёт последний бой с гигантом с парковки.
     if (levelIndex == 6 && nextLevel == 7) {
-        slideTexts.push_back("С КРЫШИ СЛЫШЕН ЗНАКОМЫЙ РЁВ");
-        slideTexts.push_back("ГИГАНТ С ПАРКОВКИ ЖДАЛ ТЕБЯ ЗДЕСЬ ВСЁ ЭТО ВРЕМЯ");
+        slideTexts.push_back("НАКОНЕЦ-ТО! ПОПАЛСЯ!!!");
+        slideTexts.push_back("ЭТО ЕЩЁ ЧТО ТАКОЕ???");
     }
 
     if (slideTexts.empty()) {

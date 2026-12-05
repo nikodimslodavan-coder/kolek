@@ -1409,6 +1409,8 @@ void Game::drawGameOverScreen()
         (deathCause == DEATH_SPIDER)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПАУК"
         : (deathCause == DEATH_BULLET) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПУЛЯ"
         : (deathCause == DEATH_DOBERMAN) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ДОБЕРМАН"
+        : (deathCause == DEATH_BOSS && levelIndex == 7)
+                                       ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЭКЗОСКЕЛЕТ"
         : (deathCause == DEATH_BOSS)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГИГАНТ С ПАРКОВКИ"
         : (deathCause == DEATH_GRENADE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГРАНАТА"
         : (deathCause == DEATH_SUITCASE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЧЕМОДАН С ПОТОЛКА"

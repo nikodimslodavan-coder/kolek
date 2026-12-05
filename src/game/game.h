@@ -284,6 +284,7 @@ struct Game {
     void drawGrenadier(const Monster& m);
     void drawDoberman(const Monster& m);
     void drawBoss(const Monster& m);
+    void drawRoofBoss(const Monster& m);
     void drawBullets();
     void drawGrenades();
     void drawSuitcases();

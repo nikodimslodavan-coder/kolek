@@ -1637,9 +1637,8 @@ void Game::runSmoke()
                     mansionToRoof =
                         (state == ST_SLIDE && levelIndex == 6 &&
                          static_cast<int>(slideTexts.size()) == 2 &&
-                         slideTexts[0] == "С КРЫШИ СЛЫШЕН ЗНАКОМЫЙ РЁВ" &&
-                         slideTexts[1] ==
-                             "ГИГАНТ С ПАРКОВКИ ЖДАЛ ТЕБЯ ЗДЕСЬ ВСЁ ЭТО ВРЕМЯ");
+                         slideTexts[0] == "НАКОНЕЦ-ТО! ПОПАЛСЯ!!!" &&
+                         slideTexts[1] == "ЭТО ЕЩЁ ЧТО ТАКОЕ???");
 
                     if (mansionToRoof) {
                         Input confirm;
