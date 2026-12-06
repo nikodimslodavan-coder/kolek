@@ -85,6 +85,15 @@ struct Game {
     int slideIndex = 0;
     int slideNextLevel = -1;
     bool slideWallScene = false;  // слайд-«фотография» стены с надписью
+    bool slideInLevel = false;    // слайд на арене: после него продолжается бой
+
+    // Крыша особняка: четыре стадии финального боя.
+    int roofStage = 0;            // 1 — экзоскелет, 2 — пистолеты,
+                                  // 3 — гранатомётчики, 4 — Лёха
+    bool roofExoDead = false;
+    bool roofMaskPlayed = false;
+    bool roofMaskThud = false;
+    float maskTimer = 0;
 
     // DEV: секретная дверь и экран выбора уровня (Ctrl+R).
     RectF secretDoor{};
@@ -146,6 +155,10 @@ struct Game {
     bool init(SDL_Renderer* r);
     void resetWorld(int index);
     int  spawnBossDiamonds(float cx, float feetY);
+    void spawnRoofFoe(int type, int tx, int ty);
+    void beginRoofStage(int stage);
+    bool checkRoofStages();
+    void beginMaskSlide();
     void startGame();
     void assignBind(SDL_Scancode sc);
     void loadControls();
@@ -286,6 +299,8 @@ struct Game {
     void drawDoberman(const Monster& m);
     void drawBoss(const Monster& m);
     void drawRoofBoss(const Monster& m);
+    void drawLexa(const Monster& m);
+    void drawMaskCutscene();
     void drawBullets();
     void drawGrenades();
     void drawSuitcases();

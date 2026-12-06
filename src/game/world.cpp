@@ -13,6 +13,14 @@ void Game::resetWorld(int index)
     levelIndex = std::max(0, std::min(index, LEVEL_COUNT - 1));
     lvl.load(LEVEL_MAPS[levelIndex]);
 
+    // Крыша: первый этап — экзоскелет, затем волны братков и Лёха.
+    roofStage = (levelIndex == 7) ? 1 : 0;
+    roofExoDead = false;
+    roofMaskPlayed = false;
+    roofMaskThud = false;
+    maskTimer = 0;
+    slideInLevel = false;
+
     player = Body{};
     player.w = 10;
     player.h = PLAYER_H;
@@ -574,6 +582,137 @@ int Game::spawnBossDiamonds(float cx, float feetY)
         ++spawned;
     }
     return spawned;
+}
+
+void Game::spawnRoofFoe(int type, int tx, int ty)
+{
+    // Волны второго и третьего этапа: братки занимают площадки и пол
+    // крыши, чтобы Коляну приходилось двигаться по всей арене.
+    Monster m;
+    m.type = type;
+    m.seed = rndf(rngState, 0.0f, 6.28f);
+    m.b.w = 14.0f;
+    m.b.h = 26.0f;
+    m.b.x = tx * 16.0f + 1.0f;
+    int floorRow = ty;
+    while (floorRow < lvl.h && !lvl.solid(tx, floorRow) &&
+           !lvl.stepTile(tx, floorRow))
+        ++floorRow;
+    m.b.y = (floorRow < lvl.h) ? floorRow * 16.0f - m.b.h
+                               : ty * 16.0f + 16.0f - m.b.h;
+    m.b.facing = (tx < lvl.w / 2) ? 1 : -1;
+    m.hp = m.maxHp = (type == 5) ? GRENADIER_HP : 3;
+    // Как и прочие монстры поздних уровней: +75% здоровья и +15% размера.
+    m.hp = m.maxHp = std::max(1, static_cast<int>(std::lround(m.hp * 1.75f)));
+    float oldW = m.b.w;
+    float feet = m.b.y + m.b.h;
+    m.b.w *= 1.15f;
+    m.b.h *= 1.15f;
+    m.b.x -= (m.b.w - oldW) * 0.5f;
+    m.b.y = feet - m.b.h;
+    m.homeX = m.b.x;
+    m.homeY = m.b.y;
+    m.throwCd = rndf(rngState, 0.5f, 1.8f);
+    m.netId = ++netMonsterId;
+    monsters.push_back(m);
+
+    SDL_Color c = (type == 5) ? SDL_Color{255, 168, 80, 255}
+                              : SDL_Color{255, 110, 90, 255};
+    spawnSparkle(m.b.x + m.b.w * 0.5f, m.b.y + 4.0f, 8, c);
+}
+
+void Game::beginRoofStage(int stage)
+{
+    roofStage = stage;
+    if (stage == 2) {
+        // Братки с пистолетами: двое на нижних досках, двое на средних.
+        const int px[] = {6, 73, 22, 57};
+        const int py[] = {14, 14, 8, 8};
+        for (int i = 0; i < 4; ++i) spawnRoofFoe(2, px[i], py[i]);
+        shake = std::max(shake, 0.18f);
+    } else if (stage == 3) {
+        // Метатели гранат занимают верхние площадки и центр пола.
+        const int px[] = {15, 64, 39};
+        const int py[] = {10, 10, 16};
+        for (int i = 0; i < 3; ++i) spawnRoofFoe(5, px[i], py[i]);
+        shake = std::max(shake, 0.22f);
+    } else if (stage == 4) {
+        // Финальный босс — сам Лёха. Ростом с Коляна, но с повадками
+        // экзоскелета: 140 HP, скорость 97.5 px/s и четыре гранаты.
+        Monster m;
+        m.type = 4;
+        m.lexa = true;
+        m.b.w = 10.0f;
+        m.b.h = PLAYER_H;
+        m.b.x = 39 * 16.0f + 3.0f;
+        int floorRow = 16;
+        while (floorRow < lvl.h && !lvl.solid(39, floorRow)) ++floorRow;
+        m.b.y = (floorRow < lvl.h ? floorRow * 16.0f
+                                  : 17 * 16.0f) - m.b.h;
+        m.b.facing = -1;
+        m.hp = m.maxHp = BOSS8_HP;
+        m.throwCd = 1.4f;
+        m.seed = rndf(rngState, 0.0f, 6.28f);
+        m.netId = ++netMonsterId;
+        monsters.push_back(m);
+        shake = std::max(shake, 0.45f);
+        spawnSparkle(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h * 0.5f, 30,
+                     SDL_Color{255, 210, 120, 255});
+        spawnSparkle(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h * 0.5f, 18,
+                     SDL_Color{190, 60, 60, 255});
+    }
+}
+
+bool Game::checkRoofStages()
+{
+    if (levelIndex != 7 || state != ST_PLAY || netMode == NET_CLIENT)
+        return false;
+
+    // Этап 1: экзоскелет повержен, но дверь ещё закрыта. Как только Колян
+    // собрал все пять бриллиантов, начинается сцена с маской.
+    if (roofStage == 1) {
+        if (!roofExoDead || roofMaskPlayed) return false;
+        int total = 0, left = 0;
+        for (const Jewel& jw : jewelry) {
+            if (jw.type != 3) continue;
+            ++total;
+            if (!jw.taken) ++left;
+        }
+        if (total >= DIAMOND_DROPS && left == 0) {
+            roofMaskPlayed = true;
+            roofMaskThud = false;
+            maskTimer = 0;
+            player.vx = player.vy = 0;
+            state = ST_MASK;
+            return true;
+        }
+        return false;
+    }
+
+    // Этапы 2 и 3: когда последний браток падает, выходит следующая волна.
+    if (roofStage == 2 || roofStage == 3) {
+        bool any = false;
+        for (const Monster& m : monsters)
+            if (!m.dead) {
+                any = true;
+                break;
+            }
+        if (!any) beginRoofStage(roofStage + 1);
+    }
+    return false;
+}
+
+void Game::beginMaskSlide()
+{
+    // После снятой маски — короткий слайд прямо на арене. Он не грузит
+    // новый уровень: по закрытию начинается вторая стадия боя.
+    slideTexts.clear();
+    slideTexts.push_back("ЧЕРТ, ЭТО ПРАВАЯ РУКА ЛЁХИ");
+    slideIndex = 0;
+    slideNextLevel = -1;
+    slideWallScene = false;
+    slideInLevel = true;
+    state = ST_SLIDE;
 }
 
 void Game::startGame()

@@ -514,7 +514,8 @@ std::string Game::mpBuildWorld()
                 std::to_string(m.webState) + "," +
                 fixed1(m.webAnchorX) + "," + fixed1(m.webAnchorY) + "," +
                 std::to_string(static_cast<int>(std::lround(m.hurtFlash * 1000.0f))) + "," +
-                std::to_string(static_cast<int>(std::lround(m.throwCd * 100.0f)));
+                std::to_string(static_cast<int>(std::lround(m.throwCd * 100.0f))) + "," +
+                (m.lexa ? "1" : "0");
     }
 
     std::string bul;
@@ -538,7 +539,8 @@ std::string Game::mpBuildWorld()
     return "WORLD|" + std::to_string(levelIndex) + "|" +
            std::to_string(score) + "|" + std::to_string(kills) + "|" +
            std::to_string(cupsGot) + "|" + (bossDefeated ? "1" : "0") + "|" +
-           cupBits + "|" + jewelBits + "|" + mons + "|" + bul + "|" + gren;
+           cupBits + "|" + jewelBits + "|" + mons + "|" + bul + "|" + gren + "|" +
+           std::to_string(roofStage);
 }
 
 void Game::mpSendWorld()
@@ -551,18 +553,44 @@ void Game::mpApplyWorld(const std::string& data)
 {
     if (netMode != NET_CLIENT || !netGame || state != ST_PLAY) return;
     std::vector<std::string> f = split(data, '|');
-    if (f.size() < 11) return;
+    if (f.size() < 12) return;
     if (toInt(f[1], -1) != levelIndex) return;
+    if (levelIndex == 7) roofStage = toInt(f[11], roofStage);
 
     // Запоминаем, где стоял босс: если в этом снимке он погиб, из него
     // нужно рассыпать бриллианты, как это сделал хост.
     const bool bossWasDefeated = bossDefeated;
     float bossDropX = 0.0f, bossDropFeet = 0.0f;
+    float exoDropX = 0.0f, exoDropFeet = 0.0f;
     for (const Monster& m : monsters) {
-        if (m.type == 4) {
+        if (m.type != 4) continue;
+        if (m.lexa) {
             bossDropX = m.b.x + m.b.w * 0.5f;
             bossDropFeet = m.b.y + m.b.h;
-            break;
+        } else {
+            exoDropX = m.b.x + m.b.w * 0.5f;
+            exoDropFeet = m.b.y + m.b.h;
+        }
+    }
+
+    // На крыше бриллианты выпадают из экзоскелета (первый этап), а не из
+    // Лёхи. Хост рассыпал их, когда его список украшений вырос до пяти, —
+    // повторяем это у последней известной позиции машины.
+    if (levelIndex == 7 && roofStage == 1 &&
+        static_cast<int>(f[7].size()) >= DIAMOND_DROPS) {
+        bool hasDiamonds = false;
+        for (const Jewel& jw : jewelry)
+            if (jw.type == 3) hasDiamonds = true;
+        if (!hasDiamonds) {
+            float dropX = (exoDropX > 0.0f) ? exoDropX : lvl.w * 8.0f;
+            float dropFeet = exoDropFeet;
+            if (dropFeet <= 0.0f) {
+                int tx = lvl.w / 2, fy = 0;
+                while (fy < lvl.h && !lvl.solid(tx, fy)) ++fy;
+                dropFeet = (fy < lvl.h) ? fy * 16.0f
+                                        : (lvl.h - 2) * 16.0f;
+            }
+            spawnBossDiamonds(dropX, dropFeet);
         }
     }
 
@@ -585,7 +613,9 @@ void Game::mpApplyWorld(const std::string& data)
     // Клиент не убивает босса сам: когда хост сообщил о победе, рассыпаем
     // те же пять бриллиантов у последней известной позиции босса. Индексы
     // совпадают с хостом (на аренах боссов других украшений нет).
-    if (!bossWasDefeated && bossDefeated) {
+    // На крыше это не срабатывает: там победа над Лёхой, а бриллианты уже
+    // выпали из экзоскелета на первом этапе.
+    if (levelIndex != 7 && !bossWasDefeated && bossDefeated) {
         bool hasDiamonds = false;
         for (const Jewel& jw : jewelry)
             if (jw.type == 3) hasDiamonds = true;
@@ -606,7 +636,7 @@ void Game::mpApplyWorld(const std::string& data)
     for (const std::string& entry : split(f[8], ';')) {
         if (entry.empty()) continue;
         std::vector<std::string> p = split(entry, ',');
-        if (p.size() < 16) continue;
+        if (p.size() < 17) continue;
         Monster m;
         m.netId = toInt(p[0]);
         m.type = toInt(p[1]);
@@ -622,6 +652,7 @@ void Game::mpApplyWorld(const std::string& data)
         m.webAnchorY = toInt(p[13]) / 10.0f;
         m.hurtFlash = toInt(p[14]) / 1000.0f;
         m.throwCd = toInt(p[15]) / 100.0f;
+        m.lexa = (toInt(p[16]) != 0);
         m.netX = toInt(p[2]) / 10.0f;
         m.netY = toInt(p[3]) / 10.0f;
         m.b.x = m.netX;

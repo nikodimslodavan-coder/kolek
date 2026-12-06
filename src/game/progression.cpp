@@ -143,6 +143,7 @@ void Game::beginSlides(int nextLevel)
     slideIndex = 0;
     slideNextLevel = nextLevel;
     slideWallScene = false;
+    slideInLevel = false;
 
     // Между первым и вторым этажом — короткая сцена с Лёхой.
     if (levelIndex == 0 && nextLevel == 1) {

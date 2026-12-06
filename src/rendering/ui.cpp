@@ -16,55 +16,60 @@ void Game::drawHUD()
     if (bossLevel) {
         // На парковке вместо кубков — полоса здоровья босса.
         int bossHp = 0, bossMax = BOSS_HP;
+        bool hasBoss = false, bossLexa = false;
         for (const Monster& bm : monsters) {
-            if (bm.type == 4) {
+            if (bm.type == 4 && !bm.dead) {
                 bossHp = bm.hp;
                 bossMax = bm.maxHp;
+                hasBoss = true;
+                bossLexa = bm.lexa;
                 break;
             }
         }
 
-        SDL_Rect panel{4, 4, 128, 17};
-        SDL_SetRenderDrawColor(ren, 16, 8, 12, 155);
-        SDL_RenderFillRect(ren, &panel);
-        SDL_SetRenderDrawColor(ren, 176, 66, 64, 205);
-        SDL_RenderDrawRect(ren, &panel);
+        if (hasBoss) {
+            SDL_Rect panel{4, 4, 128, 17};
+            SDL_SetRenderDrawColor(ren, 16, 8, 12, 155);
+            SDL_RenderFillRect(ren, &panel);
+            SDL_SetRenderDrawColor(ren, 176, 66, 64, 205);
+            SDL_RenderDrawRect(ren, &panel);
 
-        // Крошечная злая голова босса.
-        SDL_SetRenderDrawColor(ren, 214, 168, 132, 255);
-        SDL_Rect bhead{7, 7, 10, 9};
-        SDL_RenderFillRect(ren, &bhead);
-        SDL_SetRenderDrawColor(ren, 32, 30, 36, 255);
-        SDL_Rect bcap{6, 5, 12, 3};
-        SDL_RenderFillRect(ren, &bcap);
-        SDL_SetRenderDrawColor(ren, 244, 66, 58, 255);
-        SDL_Rect beye{9, 9, 2, 2};
-        SDL_Rect beye2{13, 9, 2, 2};
-        SDL_RenderFillRect(ren, &beye);
-        SDL_RenderFillRect(ren, &beye2);
+            // Крошечная злая голова босса.
+            SDL_SetRenderDrawColor(ren, 214, 168, 132, 255);
+            SDL_Rect bhead{7, 7, 10, 9};
+            SDL_RenderFillRect(ren, &bhead);
+            SDL_SetRenderDrawColor(ren, 32, 30, 36, 255);
+            SDL_Rect bcap{6, 5, 12, 3};
+            SDL_RenderFillRect(ren, &bcap);
+            SDL_SetRenderDrawColor(ren, 244, 66, 58, 255);
+            SDL_Rect beye{9, 9, 2, 2};
+            SDL_Rect beye2{13, 9, 2, 2};
+            SDL_RenderFillRect(ren, &beye);
+            SDL_RenderFillRect(ren, &beye2);
 
-        pixfont::drawText(ren, 21, 9, "БОСС", 1,
-                          SDL_Color{240, 196, 150, 255}, false);
+            pixfont::drawText(ren, 21, 9, bossLexa ? "ЛЁХА" : "БОСС", 1,
+                              SDL_Color{240, 196, 150, 255}, false);
 
-        SDL_SetRenderDrawColor(ren, 88, 48, 48, 180);
-        SDL_RenderDrawLine(ren, 55, 7, 55, 17);
+            SDL_SetRenderDrawColor(ren, 88, 48, 48, 180);
+            SDL_RenderDrawLine(ren, 55, 7, 55, 17);
 
-        float k = (bossMax > 0)
-                      ? clampf(static_cast<float>(bossHp) /
-                                   static_cast<float>(bossMax), 0.0f, 1.0f)
-                      : 0.0f;
-        SDL_SetRenderDrawColor(ren, 40, 22, 24, 230);
-        SDL_Rect barBg{60, 8, 40, 6};
-        SDL_RenderFillRect(ren, &barBg);
-        SDL_SetRenderDrawColor(ren, static_cast<Uint8>(196 + 40 * k), 58, 62, 255);
-        SDL_Rect bar{60, 8, static_cast<int>(40.0f * k), 6};
-        SDL_RenderFillRect(ren, &bar);
-        SDL_SetRenderDrawColor(ren, 120, 92, 92, 160);
-        SDL_RenderDrawRect(ren, &barBg);
+            float k = (bossMax > 0)
+                          ? clampf(static_cast<float>(bossHp) /
+                                       static_cast<float>(bossMax), 0.0f, 1.0f)
+                          : 0.0f;
+            SDL_SetRenderDrawColor(ren, 40, 22, 24, 230);
+            SDL_Rect barBg{60, 8, 40, 6};
+            SDL_RenderFillRect(ren, &barBg);
+            SDL_SetRenderDrawColor(ren, static_cast<Uint8>(196 + 40 * k), 58, 62, 255);
+            SDL_Rect bar{60, 8, static_cast<int>(40.0f * k), 6};
+            SDL_RenderFillRect(ren, &bar);
+            SDL_SetRenderDrawColor(ren, 120, 92, 92, 160);
+            SDL_RenderDrawRect(ren, &barBg);
 
-        std::string hpText = std::to_string(std::max(0, bossHp));
-        pixfont::drawText(ren, 104, 9, hpText, 1,
-                          SDL_Color{255, 220, 206, 255}, false);
+            std::string hpText = std::to_string(std::max(0, bossHp));
+            pixfont::drawText(ren, 104, 9, hpText, 1,
+                              SDL_Color{255, 220, 206, 255}, false);
+        }
 
         // Очки — рядом, отдельной узкой панелью.
         SDL_Rect scorePanel{136, 4, 60, 17};
@@ -76,6 +81,17 @@ void Game::drawHUD()
         fillTriangle(144, 7, 141, 11, 144, 15, SDL_Color{255, 232, 160, 255});
         pixfont::drawText(ren, 151, 9, std::to_string(score), 1,
                           SDL_Color{255, 234, 172, 255}, false);
+
+        // Между боссами на крыше показываем номер этапа и остаток волны.
+        if (roofLevel && !hasBoss && !bossDefeated) {
+            int alive = 0;
+            for (const Monster& bm : monsters)
+                if (!bm.dead) ++alive;
+            std::string stageText = "ЭТАП " + std::to_string(roofStage) +
+                                    "/4   ОСТАЛОСЬ: " + std::to_string(alive);
+            pixfont::drawTextCentered(ren, VIEW_W / 2, 26, stageText, 1,
+                                      SDL_Color{255, 214, 130, 235});
+        }
 
         // После победы над боссом путь лежит к джипу.
         if (bossDefeated) {
@@ -447,6 +463,131 @@ void Game::drawSettingsScreen()
     }
 }
 
+void Game::drawMaskCutscene()
+{
+    // Полноэкранная сцена: Колян снимает маску с головы убитого пилота.
+    // Маска уезжает вправо вместе с рукой, под ней открывается лицо
+    // правой руки Лёхи — с цепью, шрамом и злой ухмылкой.
+    const float t = clampf(maskTimer / MASK_TIME, 0.0f, 1.0f);
+    const float grab = clampf(t * 2.2f, 0.0f, 1.0f);
+    const float pull = clampf((t - 0.22f) / 0.78f, 0.0f, 1.0f);
+    const float pe = pull * pull * (3.0f - 2.0f * pull);
+
+    auto rect = [&](int x, int y, int w, int h, SDL_Color c) {
+        SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
+        SDL_Rect r{x, y, w, h};
+        SDL_RenderFillRect(ren, &r);
+    };
+
+    // Ночной фон и холодный свет.
+    SDL_SetRenderDrawColor(ren, 6, 5, 10, 255);
+    SDL_RenderFillRect(ren, nullptr);
+    for (int i = 0; i < 10; ++i) {
+        Uint8 a = static_cast<Uint8>(16 + i * 3);
+        rect(0, 20 + i * 20, VIEW_W, 20,
+             SDL_Color{10, 12, 22, a});
+    }
+    rect(0, 196, VIEW_W, 76, SDL_Color{16, 14, 20, 255});
+    rect(0, 194, VIEW_W, 2, SDL_Color{42, 36, 46, 255});
+    fillCircle(242, 126, 92, SDL_Color{44, 36, 50, 46});
+    fillCircle(242, 126, 64, SDL_Color{60, 48, 62, 54});
+
+    // Тело в тёмной куртке лежит на крыше.
+    rect(34, 176, 262, 74, SDL_Color{46, 28, 32, 255});
+    rect(34, 176, 262, 8, SDL_Color{78, 42, 46, 255});
+    rect(34, 204, 262, 2, SDL_Color{28, 18, 22, 255});
+
+    const SDL_Color skin{214, 166, 130, 255};
+    const SDL_Color skinShade{178, 128, 96, 255};
+    const SDL_Color skinLight{236, 192, 154, 255};
+    const SDL_Color hair{26, 22, 22, 255};
+    const SDL_Color blood{112, 30, 34, 255};
+    const SDL_Color chain{232, 198, 86, 255};
+
+    // Шея и цепь на ней.
+    rect(196, 158, 44, 30, skinShade);
+    rect(202, 172, 38, 3, chain);
+    rect(216, 175, 8, 5, chain);
+
+    // Голова в профиль: затылок, череп, челюсть и нос.
+    rect(190, 96, 88, 68, skin);
+    rect(190, 96, 22, 52, hair);
+    rect(190, 148, 52, 20, skinShade);
+    rect(258, 118, 30, 34, skinLight);
+    rect(272, 128, 10, 16, skinShade);
+    rect(206, 132, 14, 18, skinShade);   // ухо
+    // Закрытый глаз, бровь, шрам и ухмылка.
+    rect(238, 124, 22, 3, SDL_Color{70, 42, 44, 255});
+    rect(236, 118, 26, 3, hair);
+    rect(248, 110, 2, 22, SDL_Color{168, 78, 68, 255});
+    rect(250, 158, 20, 3, SDL_Color{118, 48, 48, 255});
+    rect(252, 162, 16, 7, hair);
+    rect(262, 160, 4, 2, SDL_Color{238, 214, 160, 255});
+    // Засохшая кровь на виске.
+    rect(224, 104, 10, 3, blood);
+    rect(220, 108, 5, 6, blood);
+
+    // Маска: светло-стальная пластина, которая закрывает лицо.
+    const int mx = static_cast<int>(94.0f * pe);
+    const int my = static_cast<int>(-30.0f * pe);
+    const SDL_Color maskBase{142, 148, 142, 255};
+    const SDL_Color maskDark{92, 98, 96, 255};
+    const SDL_Color maskLight{186, 192, 184, 255};
+    rect(212 + mx, 100 + my, 82, 66, maskDark);
+    rect(216 + mx, 104 + my, 74, 58, maskBase);
+    rect(220 + mx, 160 + my, 58, 12, maskBase);
+    rect(216 + mx, 104 + my, 8, 54, maskLight);
+    // Прорезь для глаза и решётка рта.
+    rect(236 + mx, 126 + my, 28, 10, SDL_Color{16, 18, 20, 255});
+    rect(240 + mx, 129 + my, 8, 4, SDL_Color{220, 70, 58, 190});
+    rect(240 + mx, 156 + my, 34, 9, SDL_Color{34, 34, 38, 255});
+    for (int i = 0; i < 5; ++i)
+        rect(242 + mx + i * 7, 157 + my, 2, 7, SDL_Color{150, 154, 146, 255});
+    // Заклёпки.
+    rect(222 + mx, 112 + my, 4, 4, maskLight);
+    rect(282 + mx, 112 + my, 4, 4, maskLight);
+    rect(222 + mx, 150 + my, 4, 4, maskLight);
+    rect(282 + mx, 150 + my, 4, 4, maskLight);
+    // Лопнувший ремень у затылка.
+    rect(188, 112, 24 - static_cast<int>(10 * pe), 8, SDL_Color{58, 44, 42, 255});
+
+    // Рука в перчатке тянет маску вправо и вверх.
+    const int handX = 296 + mx + static_cast<int>((1.0f - grab) * 150.0f);
+    const int handY = 116 + my;
+    rect(handX + 30, handY + 8, VIEW_W - handX - 22, 24,
+         SDL_Color{34, 38, 54, 255});
+    rect(handX + 30, handY + 8, VIEW_W - handX - 22, 4,
+         SDL_Color{56, 62, 84, 255});
+    rect(handX, handY, 38, 30, SDL_Color{44, 48, 62, 255});
+    rect(handX + 2, handY + 2, 34, 6, SDL_Color{64, 68, 84, 255});
+    // Пальцы, обхватившие край маски.
+    rect(handX - 8, handY + 3, 14, 6, SDL_Color{52, 56, 72, 255});
+    rect(handX - 10, handY + 11, 16, 6, SDL_Color{52, 56, 72, 255});
+    rect(handX - 8, handY + 19, 14, 6, SDL_Color{46, 50, 66, 255});
+    rect(handX + 34, handY + 10, 12, 4, SDL_Color{30, 34, 46, 255});
+
+    // Искры и пыль от сорванной маски.
+    for (int i = 0; i < 9; ++i) {
+        int sx = 300 + mx - i * 13;
+        int sy = 108 + my + (i * 17) % 40;
+        Uint8 a = static_cast<Uint8>(40 + 120 * pe);
+        rect(sx, sy, 2, 2, SDL_Color{210, 196, 160, a});
+    }
+
+    // Кинематографические полосы и лёгкие сканлайны.
+    rect(0, 0, VIEW_W, 20, SDL_Color{0, 0, 0, 255});
+    rect(0, VIEW_H - 20, VIEW_W, 20, SDL_Color{0, 0, 0, 255});
+    for (int y = 22; y < VIEW_H - 22; y += 3)
+        rect(0, y, VIEW_W, 1, SDL_Color{0, 0, 0, 18});
+
+    if (t > 0.88f && std::fmod(titleBlink, 1.15f) < 0.78f) {
+        pixfont::drawTextCentered(ren, VIEW_W / 2, VIEW_H - 30,
+                                  touch.enabled ? "ОК - ДАЛЬШЕ"
+                                                : "ENTER - ДАЛЬШЕ", 1,
+                                  SDL_Color{220, 200, 160, 255});
+    }
+}
+
 void Game::drawSlideScreen()
 {
     SDL_SetRenderDrawColor(ren, 6, 4, 8, 238);
@@ -458,7 +599,9 @@ void Game::drawSlideScreen()
     SDL_RenderFillRect(ren, &l1);
     SDL_RenderFillRect(ren, &l2);
 
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 34, "МЕЖДУ ЭТАЖАМИ", 1,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, 34,
+                              slideInLevel ? "КРЫША ОСОБНЯКА"
+                                           : "МЕЖДУ ЭТАЖАМИ", 1,
                               SDL_Color{196, 176, 148, 255});
 
     if (slideWallScene) {
@@ -1410,7 +1553,9 @@ void Game::drawGameOverScreen()
         : (deathCause == DEATH_BULLET) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ПУЛЯ"
         : (deathCause == DEATH_DOBERMAN) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ДОБЕРМАН"
         : (deathCause == DEATH_BOSS && levelIndex == 7)
-                                       ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЭКЗОСКЕЛЕТ"
+                                       ? (roofStage == 4
+                                              ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЛЁХА"
+                                              : "ПОСЛЕДНЯЯ ПРИЧИНА: ЭКЗОСКЕЛЕТ")
         : (deathCause == DEATH_BOSS)   ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГИГАНТ С ПАРКОВКИ"
         : (deathCause == DEATH_GRENADE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ГРАНАТА"
         : (deathCause == DEATH_SUITCASE) ? "ПОСЛЕДНЯЯ ПРИЧИНА: ЧЕМОДАН С ПОТОЛКА"

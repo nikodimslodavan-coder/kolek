@@ -122,6 +122,8 @@ void Game::render()
         drawLobbyScreen();
     } else if (state == ST_SETTINGS) {
         drawSettingsScreen();
+    } else if (state == ST_MASK) {
+        drawMaskCutscene();
     } else if (state == ST_SLIDE) {
         drawSlideScreen();
     } else if (state == ST_LEVEL_SELECT) {

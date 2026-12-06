@@ -1217,6 +1217,9 @@ void Game::runSmoke()
     bool roofBossStats = false, roofPlatforms = false;
     bool roofDoorLocked = false, roofGrenade4 = false;
     bool roofBossBreaks = false, roofDiamonds = false;
+    bool roofMask = false, roofSlide = false;
+    bool roofWave2 = false, roofWave3 = false;
+    bool roofLexa = false, roofLexaDown = false;
     bool roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
@@ -1721,8 +1724,9 @@ void Game::runSmoke()
                             (state == ST_PLAY && levelIndex == 7 &&
                              !bossDefeated);
 
-                        // После победы над гигантом дверь открывается,
-                        // и игра завершается победой.
+                        // Первый этап: экзоскелет ломается на половине
+                        // здоровья, гибнет, но дверь не открывает — из него
+                        // выпадают пять бриллиантов.
                         resetWorld(7);
                         state = ST_PLAY;
                         int roofBossIdx = -1;
@@ -1731,7 +1735,6 @@ void Game::runSmoke()
                                 roofBossIdx = static_cast<int>(i);
                                 break;
                             }
-                        bool roofBossDead = false;
                         if (roofBossIdx >= 0) {
                             // Ровно на половине здоровья экзоскелет ломается:
                             // хитбокс сжимается до роста Коляна.
@@ -1744,9 +1747,10 @@ void Game::runSmoke()
                                  std::fabs(rb.b.h - PLAYER_H) < 0.01f);
                             for (int i = 0; i < BOSS8_HP / 2; ++i)
                                 damageMonster(monsters[roofBossIdx], 1, 1.0f);
-                            roofBossDead =
-                                (monsters[roofBossIdx].dead && bossDefeated);
-                            // Из босса должны выпасть пять бриллиантов по 5000.
+                            bool roofExoDown =
+                                (monsters[roofBossIdx].dead &&
+                                 roofExoDead && !bossDefeated);
+                            // Из экзоскелета должны выпасть пять бриллиантов.
                             int diamondCount = 0, diamondSum = 0;
                             for (const Jewel& jw : jewelry) {
                                 if (jw.type != 3) continue;
@@ -1767,8 +1771,68 @@ void Game::runSmoke()
                                  diamondSum ==
                                      DIAMOND_DROPS * DIAMOND_SCORE &&
                                  score - beforeDiamonds ==
-                                     DIAMOND_DROPS * DIAMOND_SCORE);
+                                     DIAMOND_DROPS * DIAMOND_SCORE &&
+                                 roofExoDown);
+
+                            // Собраны все бриллианты — сцена с маской и
+                            // слайд «ЧЕРТ, ЭТО ПРАВАЯ РУКА ЛЁХИ».
+                            for (int i = 0; i < 8 && state == ST_PLAY; ++i)
+                                update(1.0f / 120.0f, Input{});
+                            roofMask = (state == ST_MASK &&
+                                        roofStage == 1 && !bossDefeated);
+
+                            Input okay;
+                            okay.confirm = true;
+                            update(1.0f / 120.0f, okay);
+                            roofSlide =
+                                (state == ST_SLIDE && slideInLevel &&
+                                 slideTexts.size() == 1 &&
+                                 slideTexts[0] ==
+                                     "ЧЕРТ, ЭТО ПРАВАЯ РУКА ЛЁХИ");
+                            update(1.0f / 120.0f, okay);
+
+                            // Этап 2: четыре братка с пистолетами.
+                            roofWave2 = (state == ST_PLAY &&
+                                         roofStage == 2 &&
+                                         monsters.size() == 4);
+                            for (const Monster& wm : monsters)
+                                if (wm.type != 2 || wm.lexa) roofWave2 = false;
+                            for (size_t i = 0; i < monsters.size(); ++i)
+                                damageMonster(monsters[i], 99, 1.0f);
+                            for (int i = 0; i < 4; ++i)
+                                update(1.0f / 120.0f, Input{});
+
+                            // Этап 3: три метателя гранат.
+                            roofWave3 = (state == ST_PLAY &&
+                                         roofStage == 3 &&
+                                         monsters.size() == 3);
+                            for (const Monster& wm : monsters)
+                                if (wm.type != 5) roofWave3 = false;
+                            for (size_t i = 0; i < monsters.size(); ++i)
+                                damageMonster(monsters[i], 99, 1.0f);
+                            for (int i = 0; i < 4; ++i)
+                                update(1.0f / 120.0f, Input{});
+
+                            // Этап 4: сам Лёха — ростом с Коляна, 140 HP,
+                            // те же повадки, что у экзоскелета.
+                            roofLexa = (state == ST_PLAY &&
+                                        roofStage == 4 &&
+                                        monsters.size() == 1);
+                            if (!monsters.empty()) {
+                                const Monster& lm = monsters[0];
+                                roofLexa = roofLexa && lm.type == 4 &&
+                                           lm.lexa &&
+                                           lm.hp == BOSS8_HP &&
+                                           lm.maxHp == BOSS8_HP &&
+                                           std::fabs(lm.b.w - 10.0f) < 0.01f &&
+                                           std::fabs(lm.b.h - PLAYER_H) < 0.01f;
+                                for (int i = 0; i < BOSS8_HP; ++i)
+                                    damageMonster(monsters[0], 1, 1.0f);
+                                roofLexaDown = (monsters[0].dead &&
+                                                bossDefeated);
+                            }
                         }
+
                         player.x = door.x + 8.0f;
                         player.y = door.y + door.h - PLAYER_H;
                         player.vx = player.vy = 0;
@@ -1776,7 +1840,7 @@ void Game::runSmoke()
                         player.invuln = 5.0f;
                         for (int i = 0; i < 240; ++i)
                             update(1.0f / 120.0f, Input{});
-                        roofFinalWin = (roofBossDead && state == ST_WIN);
+                        roofFinalWin = (roofLexaDown && state == ST_WIN);
                     }
                 }
             }
@@ -1840,14 +1904,18 @@ void Game::runSmoke()
                 ? 1
                 : 0);
     SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
-            "grenades4=%d breaks=%d diamonds=%d finalwin=%d ok=%d",
+            "grenades4=%d breaks=%d diamonds=%d mask=%d slide=%d wave2=%d "
+            "wave3=%d lexa=%d lexadown=%d finalwin=%d ok=%d",
             roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
             roofPlatformTiles, roofDoorLocked ? 1 : 0,
             roofGrenade4 ? 1 : 0, roofBossBreaks ? 1 : 0,
-            roofDiamonds ? 1 : 0, roofFinalWin ? 1 : 0,
+            roofDiamonds ? 1 : 0, roofMask ? 1 : 0, roofSlide ? 1 : 0,
+            roofWave2 ? 1 : 0, roofWave3 ? 1 : 0, roofLexa ? 1 : 0,
+            roofLexaDown ? 1 : 0, roofFinalWin ? 1 : 0,
             (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
              roofDoorLocked && roofGrenade4 && roofBossBreaks &&
-             roofDiamonds && roofFinalWin)
+             roofDiamonds && roofMask && roofSlide && roofWave2 &&
+             roofWave3 && roofLexa && roofLexaDown && roofFinalWin)
                 ? 1
                 : 0);
 
@@ -2302,7 +2370,8 @@ void Game::runSmoke()
               mansionSuitcase && mansionScaling && mansionToRoof &&
               roofLoaded && roofSize && roofBossStats && roofPlatforms &&
               roofDoorLocked && roofGrenade4 && roofBossBreaks &&
-              roofDiamonds && roofFinalWin &&
+              roofDiamonds && roofMask && roofSlide && roofWave2 &&
+              roofWave3 && roofLexa && roofLexaDown && roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

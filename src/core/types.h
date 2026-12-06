@@ -32,6 +32,7 @@ struct Monster {
                              // 4 — босс, 5 — метатель гранат в окне
     Body  b;
     int   hp = 1, maxHp = 1;
+    bool  lexa = false;      // финальный босс крыши — сам Лёха
     float anim = 0;
     float hurtFlash = 0;
     float homeX = 0, homeY = 0;

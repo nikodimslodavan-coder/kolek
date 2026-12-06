@@ -411,6 +411,12 @@ void Game::drawDoberman(const Monster& m)
 
 void Game::drawBoss(const Monster& m)
 {
+    // Финальный босс крыши — сам Лёха: человек ростом с Коляна, но с
+    // повадками экзоскелета. Рисуем его отдельно, без стальной машины.
+    if (m.lexa) {
+        drawLexa(m);
+        return;
+    }
     // На крыше тот же босс, но в экзоскелете: маленький пилот в огромной
     // бронированной машине. Базовую фигуру гиганта здесь не рисуем.
     if (levelIndex == 7) {
@@ -522,6 +528,79 @@ void Game::drawBoss(const Monster& m)
         SDL_SetRenderDrawColor(ren, 255, 228, 220, 80);
         SDL_Rect flash{sx(b.x) + 1, sy(b.y) + 1,
                        static_cast<int>(b.w) - 2, static_cast<int>(b.h) - 2};
+        SDL_RenderFillRect(ren, &flash);
+    }
+}
+
+void Game::drawLexa(const Monster& m)
+{
+    // Лёха — последний босс: тот же рост, что у Коляна (10 x 30), но в
+    // красной куртке, чёрной кепке и с золотой цепью. Держит гранату и
+    // швыряет её во все четыре стороны, как экзоскелет.
+    const Body& b = m.b;
+    if (b.x + b.w + 60.0f < camX || b.x - 60.0f > camX + VIEW_W) return;
+    if (b.y + b.h < camY - 40.0f || b.y > camY + VIEW_H + 40.0f) return;
+
+    const int dir = b.facing;
+    const int step = (static_cast<int>(m.anim * 2.0f) % 2 == 0) ? 1 : 0;
+    auto part = [&](float rx, float ry, float rw, float rh, SDL_Color c) {
+        fillW(b.x + rx, b.y + ry, rw, rh, c);
+    };
+
+    const SDL_Color coat{158, 54, 50, 255};
+    const SDL_Color coatDark{112, 34, 36, 255};
+    const SDL_Color pants{52, 50, 66, 255};
+    const SDL_Color shoe{26, 24, 30, 255};
+    const SDL_Color skin{238, 190, 150, 255};
+    const SDL_Color skinShade{196, 146, 112, 255};
+    const SDL_Color cap{28, 26, 32, 255};
+    const SDL_Color chain{232, 198, 86, 255};
+    const SDL_Color glasses{18, 16, 22, 255};
+
+    // Тень, ноги и тяжёлые ботинки.
+    part(-2.0f, b.h - 1.0f, b.w + 4.0f, 2.0f, SDL_Color{0, 0, 0, 80});
+    part(2.0f + step, 20.0f, 2.5f, 8.0f, pants);
+    part(5.5f - step, 20.0f, 2.5f, 8.0f, pants);
+    part(1.5f + step, 28.0f, 3.5f, 2.0f, shoe);
+    part(5.0f - step, 28.0f, 3.5f, 2.0f, shoe);
+
+    // Красная куртка и золотая цепь.
+    part(1.0f, 8.0f, 8.0f, 13.0f, coat);
+    part(1.0f, 8.0f, 1.5f, 13.0f, coatDark);
+    part(1.0f, 19.0f, 8.0f, 1.5f, coatDark);
+    part(2.5f, 9.5f, 5.0f, 1.0f, chain);
+    part(4.0f, 11.0f, 2.0f, 2.0f, chain);
+
+    // Руки; в правой — граната с тлеющим фитилём.
+    int arm = step;
+    part(-0.5f, 10.0f + arm, 1.5f, 6.0f, coatDark);
+    part(9.0f, 10.0f - arm, 1.5f, 6.0f, coat);
+    part(-0.5f, 16.0f + arm, 1.5f, 1.5f, skin);
+    part(9.0f, 16.0f - arm, 1.5f, 1.5f, skin);
+    part(9.5f, 16.5f - arm, 2.5f, 2.5f, SDL_Color{70, 96, 58, 255});
+    part(10.0f, 15.8f - arm, 1.5f, 1.0f, SDL_Color{60, 50, 40, 255});
+    part(10.5f, 15.0f - arm, 1.0f, 1.0f, SDL_Color{255, 200, 90, 230});
+
+    // Голова, чёрная кепка, тёмные очки и злая ухмылка.
+    part(1.5f, 2.0f, 7.0f, 7.0f, skin);
+    part(1.5f, 2.0f, 1.2f, 7.0f, skinShade);
+    part(0.8f, 1.0f, 8.4f, 2.0f, cap);
+    part(dir > 0 ? 7.8f : -1.2f, 2.0f, 3.2f, 1.0f, cap);
+    part(1.5f, 4.0f, 3.0f, 1.4f, glasses);
+    part(5.5f, 4.0f, 3.0f, 1.4f, glasses);
+    part(4.2f, 4.0f, 1.6f, 0.8f, SDL_Color{96, 96, 108, 255});
+    part(3.5f, 7.0f, 4.0f, 0.8f, SDL_Color{60, 30, 30, 255});
+    part(dir > 0 ? 6.0f : 3.4f, 5.5f, 0.6f, 2.0f, SDL_Color{170, 80, 70, 255});
+
+    addLight(b.x + b.w * 0.5f, b.y + 8.0f, 30.0f,
+             SDL_Color{210, 70, 66, 255}, 14.0f);
+    addLight(b.x + b.w * 0.5f, b.y + 15.0f, 16.0f,
+             SDL_Color{240, 200, 90, 255}, 9.0f);
+
+    if (m.hurtFlash > 0.0f) {
+        SDL_SetRenderDrawColor(ren, 255, 228, 220, 90);
+        SDL_Rect flash{sx(b.x), sy(b.y), static_cast<int>(b.w),
+                       static_cast<int>(b.h)};
         SDL_RenderFillRect(ren, &flash);
     }
 }

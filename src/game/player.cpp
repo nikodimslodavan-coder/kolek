@@ -340,9 +340,17 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
         addScorePopup(KILL_SCORE[m.type], SDL_Color{255, 226, 150, 255});
         shake = std::max(shake, m.type == 4 ? 0.55f : 0.30f);
         if (m.type == 4) {
-            bossDefeated = true;
-            // Из поверженного босса выпадают пять бриллиантов по 5000.
-            spawnBossDiamonds(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h);
+            // На крыше босс гибнет в четыре этапа: экзоскелет, две волны
+            // братков и только потом сам Лёха. Дверь открывается лишь
+            // после Лёхи, а бриллианты выпадают из экзоскелета.
+            const bool roofExo = (levelIndex == 7 && !m.lexa);
+            if (roofExo) {
+                roofExoDead = true;
+            } else {
+                bossDefeated = true;
+            }
+            if (!m.lexa)
+                spawnBossDiamonds(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h);
         }
         SDL_Color blood = (m.type == 0) ? SDL_Color{150, 40, 45, 255}
                         : (m.type == 3) ? SDL_Color{120, 26, 34, 255}

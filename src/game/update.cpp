@@ -239,20 +239,44 @@ void Game::update(float dt, const Input& in)
         }
         return;
     }
+    if (state == ST_MASK) {
+        maskTimer += dt;
+        if (!roofMaskThud && maskTimer > MASK_TIME * 0.55f) {
+            roofMaskThud = true;
+            shake = std::max(shake, 0.35f);
+        }
+        if (in.confirm || in.back || maskTimer >= MASK_TIME + 0.6f) {
+            beginMaskSlide();
+        }
+        return;
+    }
     if (state == ST_SLIDE) {
         if (in.confirm || in.back) {
             ++slideIndex;
             if (slideIndex >= static_cast<int>(slideTexts.size())) {
                 int next = slideNextLevel;
+                bool inLevel = slideInLevel;
                 slideNextLevel = -1;
                 slideIndex = 0;
                 slideTexts.clear();
                 slideWallScene = false;
-                resetWorld(next);
-                spawnSparkle(player.x + player.w * 0.5f,
-                             player.y + player.h * 0.5f, 26,
-                             SDL_Color{255, 220, 130, 255});
-                shake = 0.25f;
+                slideInLevel = false;
+                if (inLevel) {
+                    // Слайд на арене: возвращаемся в бой и выпускаем
+                    // следующую волну братков.
+                    state = ST_PLAY;
+                    beginRoofStage(2);
+                    spawnSparkle(player.x + player.w * 0.5f,
+                                 player.y + player.h * 0.5f, 26,
+                                 SDL_Color{255, 220, 130, 255});
+                    shake = 0.25f;
+                } else {
+                    resetWorld(next);
+                    spawnSparkle(player.x + player.w * 0.5f,
+                                 player.y + player.h * 0.5f, 26,
+                                 SDL_Color{255, 220, 130, 255});
+                    shake = 0.25f;
+                }
             }
         }
         return;
@@ -307,6 +331,7 @@ void Game::update(float dt, const Input& in)
     updateSuitcases(dt);
     checkPickups();
     checkLifeBonus();
+    if (checkRoofStages()) return;
     checkDoor(dt);
 
     // В вестибюле под полом — тёмная шахта, а на вокзале под путями —

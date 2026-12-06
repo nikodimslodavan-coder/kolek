@@ -627,7 +627,61 @@ void Game::makeScenarios()
     screenshot("shot_roof_loot.bmp");
     SDL_RenderPresent(ren);
 
-    // 6n — дверь на крыше после победы над гигантом
+    // 6m4 — полноэкранная сцена: с головы трупа срывают маску
+    resetWorld(7);
+    state = ST_MASK;
+    maskTimer = MASK_TIME * 0.62f;
+    roofMaskThud = true;
+    render();
+    screenshot("shot_roof_mask.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6m5 — слайд после маски прямо на арене
+    beginMaskSlide();
+    render();
+    screenshot("shot_roof_lexa_slide.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6m6 — вторая волна: братки с пистолетами
+    resetWorld(7);
+    state = ST_PLAY;
+    monsters.clear();
+    beginRoofStage(2);
+    player.x = 62 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_wave2.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6m7 — четвёртая стадия: сам Лёха с гранатой в руке
+    resetWorld(7);
+    state = ST_PLAY;
+    monsters.clear();
+    beginRoofStage(4);
+    player.x = 33 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    for (Monster& m : monsters) {
+        if (m.type == 4 && m.lexa) {
+            m.anim = 1.1f;
+            throwBossGrenade4(m.b);
+        }
+    }
+    updateGrenades(0.22f);
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_lexa.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6n — дверь на крыше после победы над Лёхой
     resetWorld(7);
     state = ST_PLAY;
     monsters.clear();

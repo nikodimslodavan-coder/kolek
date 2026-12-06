@@ -68,11 +68,12 @@ constexpr int   KILL_SCORE[6]  = {200, 100, 300, 250, BOSS_SCORE, 400};
 constexpr int   DIAMOND_SCORE  = 5000;  // бриллиант из поверженного босса
 constexpr int   DIAMOND_DROPS  = 5;     // сколько бриллиантов выпадает
 constexpr int   JEWEL_SCORE[4] = {200, 400, 600, DIAMOND_SCORE}; // украшения
+constexpr float MASK_TIME      = 3.2f;  // анимация снятия маски с трупа
 
 enum GameState {
     ST_TITLE = 0, ST_PLAY = 1, ST_WIN = 2, ST_DYING = 3, ST_GAMEOVER = 4,
     ST_SETTINGS = 5, ST_SLIDE = 6, ST_LEVEL_SELECT = 7,
-    ST_MULTIPLAYER = 8, ST_LOBBY = 9
+    ST_MULTIPLAYER = 8, ST_LOBBY = 9, ST_MASK = 10
 };
 
 constexpr int AVATAR_COUNT = 6;
