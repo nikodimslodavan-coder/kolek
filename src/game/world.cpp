@@ -534,14 +534,16 @@ void Game::resetWorld(int index)
     state = ST_PLAY;
 }
 
-int Game::spawnBossDiamonds(float cx, float feetY)
+int Game::spawnBossLoot(float cx, float feetY, int type)
 {
-    // Из поверженного босса выпадают пять бриллиантов по 5000 очков.
-    // Раскладываем их веером по полу вокруг места гибели: выбираем ближайшие
-    // свободные точки, чтобы награда не застряла в стене или вентблоке.
+    // Из поверженного босса выпадает пять наград: на крыше — бриллианты по
+    // 5000, на парковке — золотые слитки по 2500. Раскладываем их веером по
+    // полу вокруг места гибели: выбираем ближайшие свободные точки, чтобы
+    // награда не застряла в стене или вентблоке.
     if (lvl.w <= 0 || lvl.h <= 0) return 0;
     if (feetY <= 0.0f) feetY = (lvl.h - 2) * 16.0f;
     const float jy = feetY - 12.0f;
+    const int drops = (type == 4) ? GOLD_DROPS : DIAMOND_DROPS;
 
     std::vector<float> freeX;
     freeX.reserve(static_cast<size_t>(lvl.w) * 4);
@@ -551,7 +553,7 @@ int Game::spawnBossDiamonds(float cx, float feetY)
     }
 
     int spawned = 0;
-    while (spawned < DIAMOND_DROPS && !freeX.empty()) {
+    while (spawned < drops && !freeX.empty()) {
         size_t best = 0;
         float bestD = 1e30f;
         for (size_t i = 0; i < freeX.size(); ++i) {
@@ -574,11 +576,15 @@ int Game::spawnBossDiamonds(float cx, float feetY)
         Jewel jw;
         jw.x = px - 5.5f;
         jw.y = jy;
-        jw.type = 3;
+        jw.type = type;
         jw.phase = rndf(rngState, 0.0f, 6.28f);
         jewelry.push_back(jw);
-        spawnSparkle(px, jy + 4.0f, 12, SDL_Color{150, 225, 255, 255});
-        spawnSparkle(px, jy + 4.0f, 6, SDL_Color{245, 252, 255, 255});
+        SDL_Color c1 = (type == 4) ? SDL_Color{255, 208, 90, 255}
+                                   : SDL_Color{150, 225, 255, 255};
+        SDL_Color c2 = (type == 4) ? SDL_Color{255, 244, 180, 255}
+                                   : SDL_Color{245, 252, 255, 255};
+        spawnSparkle(px, jy + 4.0f, 12, c1);
+        spawnSparkle(px, jy + 4.0f, 6, c2);
         ++spawned;
     }
     return spawned;

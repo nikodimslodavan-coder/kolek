@@ -483,7 +483,8 @@ void Game::mpApplyRemoteJewel(int index)
     SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
                     : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
                     : (jw.type == 2) ? SDL_Color{255, 215, 120, 255}
-                                     : SDL_Color{150, 230, 255, 255};
+                    : (jw.type == 3) ? SDL_Color{150, 230, 255, 255}
+                                     : SDL_Color{255, 210, 90, 255};
     addScorePopup(JEWEL_SCORE[jw.type], glint);
     spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 14, glint);
 }
@@ -564,10 +565,9 @@ void Game::mpApplyWorld(const std::string& data)
     float exoDropX = 0.0f, exoDropFeet = 0.0f;
     for (const Monster& m : monsters) {
         if (m.type != 4) continue;
-        if (m.lexa) {
-            bossDropX = m.b.x + m.b.w * 0.5f;
-            bossDropFeet = m.b.y + m.b.h;
-        } else {
+        bossDropX = m.b.x + m.b.w * 0.5f;
+        bossDropFeet = m.b.y + m.b.h;
+        if (!m.lexa) {
             exoDropX = m.b.x + m.b.w * 0.5f;
             exoDropFeet = m.b.y + m.b.h;
         }
@@ -590,7 +590,7 @@ void Game::mpApplyWorld(const std::string& data)
                 dropFeet = (fy < lvl.h) ? fy * 16.0f
                                         : (lvl.h - 2) * 16.0f;
             }
-            spawnBossDiamonds(dropX, dropFeet);
+            spawnBossLoot(dropX, dropFeet, 3);
         }
     }
 
@@ -611,22 +611,21 @@ void Game::mpApplyWorld(const std::string& data)
     if (toInt(f[5]) != 0) bossDefeated = true;
 
     // Клиент не убивает босса сам: когда хост сообщил о победе, рассыпаем
-    // те же пять бриллиантов у последней известной позиции босса. Индексы
-    // совпадают с хостом (на аренах боссов других украшений нет).
-    // На крыше это не срабатывает: там победа над Лёхой, а бриллианты уже
-    // выпали из экзоскелета на первом этапе.
-    if (levelIndex != 7 && !bossWasDefeated && bossDefeated) {
-        bool hasDiamonds = false;
+    // те же награды у последней известной позиции босса. На парковке это
+    // пять золотых слитков. Бриллианты выпадают только на крыше, из
+    // экзоскелета, и обрабатываются отдельно выше.
+    if (levelIndex == 3 && !bossWasDefeated && bossDefeated) {
+        bool hasLoot = false;
         for (const Jewel& jw : jewelry)
-            if (jw.type == 3) hasDiamonds = true;
-        if (!hasDiamonds) {
+            if (jw.type == 4) hasLoot = true;
+        if (!hasLoot) {
             if (bossDropFeet <= 0.0f) {
                 int tx = lvl.w / 2, fy = 0;
                 while (fy < lvl.h && !lvl.solid(tx, fy)) ++fy;
                 bossDropFeet = (fy < lvl.h) ? fy * 16.0f : (lvl.h - 2) * 16.0f;
             }
             float dropX = (bossDropX > 0.0f) ? bossDropX : lvl.w * 8.0f;
-            spawnBossDiamonds(dropX, bossDropFeet);
+            spawnBossLoot(dropX, bossDropFeet, 4);
         }
     }
 

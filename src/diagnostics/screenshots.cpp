@@ -442,6 +442,27 @@ void Game::makeScenarios()
     screenshot("shot_parking.bmp");
     SDL_RenderPresent(ren);
 
+    // 6e2 — босс парковки повержен: выпали пять золотых слитков по 2500
+    resetWorld(3);
+    state = ST_PLAY;
+    score = 0;
+    player.x = 22 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    for (Monster& m : monsters) {
+        if (m.type == 4) {
+            for (int i = 0; i < BOSS_HP; ++i) damageMonster(m, 1, 1.0f);
+        }
+    }
+    monsters.clear();
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_parking_loot.bmp");
+    SDL_RenderPresent(ren);
+
     // 6f — пятый уровень: заброшенная лесопилка, пила и кубок на настиле
     resetWorld(4);
     state = ST_PLAY;

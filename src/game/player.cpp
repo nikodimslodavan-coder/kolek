@@ -302,7 +302,7 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
     // Финальный экзоскелет ломается ровно на половине здоровья: броня
     // разлетается, и на арене остаётся маленький пилот ростом с Коляна.
     // Хитбокс тоже сжимается до человеческого, но ноги остаются на полу.
-    if (m.type == 4 && levelIndex == 7 && m.hp > 0 &&
+    if (m.type == 4 && !m.lexa && levelIndex == 7 && m.hp > 0 &&
         m.hp * 2 <= m.maxHp && m.b.w > 16.0f) {
         const float feet = m.b.y + m.b.h;
         const float cx = m.b.x + m.b.w * 0.5f;
@@ -342,15 +342,19 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
         if (m.type == 4) {
             // На крыше босс гибнет в четыре этапа: экзоскелет, две волны
             // братков и только потом сам Лёха. Дверь открывается лишь
-            // после Лёхи, а бриллианты выпадают из экзоскелета.
+            // после Лёхи. Бриллианты выпадают только из экзоскелета на
+            // крыше, а из босса парковки — золотые слитки. Из Лёхи —
+            // ничего.
             const bool roofExo = (levelIndex == 7 && !m.lexa);
             if (roofExo) {
                 roofExoDead = true;
             } else {
                 bossDefeated = true;
             }
-            if (!m.lexa)
-                spawnBossDiamonds(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h);
+            if (levelIndex == 7 && !m.lexa)
+                spawnBossLoot(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h, 3);
+            else if (levelIndex == 3)
+                spawnBossLoot(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h, 4);
         }
         SDL_Color blood = (m.type == 0) ? SDL_Color{150, 40, 45, 255}
                         : (m.type == 3) ? SDL_Color{120, 26, 34, 255}

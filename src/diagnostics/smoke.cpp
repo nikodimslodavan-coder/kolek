@@ -465,10 +465,10 @@ void Game::runSmoke()
     SDL_Log("killscore: total=%d popups=%d ok=%d", score,
             static_cast<int>(popups.size()), (killScore && popupOk) ? 1 : 0);
 
-    // 3c. Украшения: 200 / 400 / 600 очков.
+    // 3c. Украшения и награды боссов: 200 / 400 / 600 / 5000 / 2500 очков.
     score = 0;
     jewelry.clear();
-    for (int t = 0; t < 3; ++t) {
+    for (int t = 0; t < 5; ++t) {
         Jewel jw;
         jw.x = player.x;
         jw.y = player.y;
@@ -476,7 +476,7 @@ void Game::runSmoke()
         jewelry.push_back(jw);
     }
     checkPickups();
-    bool jewelScore = (score == 200 + 400 + 600);
+    bool jewelScore = (score == 200 + 400 + 600 + DIAMOND_SCORE + GOLD_SCORE);
     bool jewelTaken = !jewelry.empty();
     for (const Jewel& jw : jewelry)
         if (!jw.taken) jewelTaken = false;
@@ -1196,7 +1196,7 @@ void Game::runSmoke()
     // 70 дробин = 10 залпов по 7; 69-я ещё не убивает.
     resetWorld(3);
     state = ST_PLAY;
-    bool bossPellets = false, jeepSlide = false, firstSlideDismissed = false;
+    bool bossPellets = false, bossGold = false, jeepSlide = false, firstSlideDismissed = false;
     bool sawmillLoaded = false, sawmillSize = false, sawmillCups = false;
     bool sawmillDoor = false, sawmillSpawn = false, sawmillToStation = false;
     bool sawmillTwoFloors = false, grenadierStill = false;
@@ -1219,7 +1219,7 @@ void Game::runSmoke()
     bool roofBossBreaks = false, roofDiamonds = false;
     bool roofMask = false, roofSlide = false;
     bool roofWave2 = false, roofWave3 = false;
-    bool roofLexa = false, roofLexaDown = false;
+    bool roofLexa = false, roofLexaDown = false, roofLexaNoResize = false;
     bool roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
@@ -1245,6 +1245,20 @@ void Game::runSmoke()
         damageMonster(bm, 1, 1.0f);
         bossPellets = (aliveAtOne && bm.dead && bossDefeated &&
                        score == scoreBefore + BOSS_SCORE);
+        // Из босса парковки выпадают пять золотых слитков по 2500,
+        // а не бриллианты: они остаются только на крыше.
+        int goldCount = 0, goldSum = 0;
+        bool noDiamonds = true;
+        for (const Jewel& jw : jewelry) {
+            if (jw.type == 4) {
+                ++goldCount;
+                goldSum += JEWEL_SCORE[jw.type];
+            } else if (jw.type == 3) {
+                noDiamonds = false;
+            }
+        }
+        bossGold = (goldCount == GOLD_DROPS &&
+                    goldSum == GOLD_DROPS * GOLD_SCORE && noDiamonds);
         // После смерти босса победа не включается сама: нужно дойти до джипа.
         bool noAutoWin = (state == ST_PLAY);
         player.x = door.x + 8.0f;
@@ -1750,9 +1764,11 @@ void Game::runSmoke()
                             bool roofExoDown =
                                 (monsters[roofBossIdx].dead &&
                                  roofExoDead && !bossDefeated);
-                            // Из экзоскелета должны выпасть пять бриллиантов.
-                            int diamondCount = 0, diamondSum = 0;
+                            // Из экзоскелета должны выпасть пять бриллиантов,
+                            // без золотых слитков.
+                            int diamondCount = 0, diamondSum = 0, roofGold = 0;
                             for (const Jewel& jw : jewelry) {
+                                if (jw.type == 4) ++roofGold;
                                 if (jw.type != 3) continue;
                                 ++diamondCount;
                                 diamondSum += JEWEL_SCORE[jw.type];
@@ -1772,7 +1788,7 @@ void Game::runSmoke()
                                      DIAMOND_DROPS * DIAMOND_SCORE &&
                                  score - beforeDiamonds ==
                                      DIAMOND_DROPS * DIAMOND_SCORE &&
-                                 roofExoDown);
+                                 roofGold == 0 && roofExoDown);
 
                             // Собраны все бриллианты — сцена с маской и
                             // слайд «ЧЕРТ, ЭТО ПРАВАЯ РУКА ЛЁХИ».
@@ -1826,10 +1842,25 @@ void Game::runSmoke()
                                            lm.maxHp == BOSS8_HP &&
                                            std::fabs(lm.b.w - 10.0f) < 0.01f &&
                                            std::fabs(lm.b.h - PLAYER_H) < 0.01f;
-                                for (int i = 0; i < BOSS8_HP; ++i)
+                                // Лёха не должен меняться в размере на
+                                // половине здоровья, в отличие от экзоскелета.
+                                const float lexaW = lm.b.w, lexaH = lm.b.h;
+                                for (int i = 0; i < BOSS8_HP / 2; ++i)
                                     damageMonster(monsters[0], 1, 1.0f);
+                                roofLexaNoResize =
+                                    (monsters[0].hp * 2 <= monsters[0].maxHp &&
+                                     std::fabs(monsters[0].b.w - lexaW) < 0.01f &&
+                                     std::fabs(monsters[0].b.h - lexaH) < 0.01f);
+                                for (int i = 0; i < BOSS8_HP / 2; ++i)
+                                    damageMonster(monsters[0], 1, 1.0f);
+                                // Из Лёхи никаких наград не выпадает.
+                                int lootLeft = 0;
+                                for (const Jewel& jw : jewelry)
+                                    if (!jw.taken &&
+                                        (jw.type == 3 || jw.type == 4))
+                                        ++lootLeft;
                                 roofLexaDown = (monsters[0].dead &&
-                                                bossDefeated);
+                                                bossDefeated && lootLeft == 0);
                             }
                         }
 
@@ -1846,9 +1877,9 @@ void Game::runSmoke()
             }
         }
     }
-    SDL_Log("bossfight: math=%d pellets=%d jeepslide=%d state=%d kills=%d",
-            bossMath ? 1 : 0, bossPellets ? 1 : 0, jeepSlide ? 1 : 0,
-            state, kills);
+    SDL_Log("bossfight: math=%d pellets=%d gold=%d jeepslide=%d state=%d kills=%d",
+            bossMath ? 1 : 0, bossPellets ? 1 : 0, bossGold ? 1 : 0,
+            jeepSlide ? 1 : 0, state, kills);
     SDL_Log("sawmill: loaded=%d size=%dx%d cups=%d door=%.0fx%.0f at %.0f,%.0f "
             "spawn=%.0f,%.0f monsters=%d spiders=%d grenadiers=%d floors=%d "
             "ladders=%d stairs=%d ok=%d",
@@ -1905,17 +1936,19 @@ void Game::runSmoke()
                 : 0);
     SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
             "grenades4=%d breaks=%d diamonds=%d mask=%d slide=%d wave2=%d "
-            "wave3=%d lexa=%d lexadown=%d finalwin=%d ok=%d",
+            "wave3=%d lexa=%d lexaresize=%d lexadown=%d finalwin=%d ok=%d",
             roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
             roofPlatformTiles, roofDoorLocked ? 1 : 0,
             roofGrenade4 ? 1 : 0, roofBossBreaks ? 1 : 0,
             roofDiamonds ? 1 : 0, roofMask ? 1 : 0, roofSlide ? 1 : 0,
             roofWave2 ? 1 : 0, roofWave3 ? 1 : 0, roofLexa ? 1 : 0,
-            roofLexaDown ? 1 : 0, roofFinalWin ? 1 : 0,
+            roofLexaNoResize ? 1 : 0, roofLexaDown ? 1 : 0,
+            roofFinalWin ? 1 : 0,
             (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
              roofDoorLocked && roofGrenade4 && roofBossBreaks &&
              roofDiamonds && roofMask && roofSlide && roofWave2 &&
-             roofWave3 && roofLexa && roofLexaDown && roofFinalWin)
+             roofWave3 && roofLexa && roofLexaNoResize && roofLexaDown &&
+             roofFinalWin)
                 ? 1
                 : 0);
 
@@ -2351,7 +2384,7 @@ void Game::runSmoke()
               platformLand && bossSpeedOk &&
               bossPanelTurn && bossWallTurn &&
               grenadeThrown && grenadeKill &&
-              bossContact && bossMath && bossPellets && jeepSlide &&
+              bossContact && bossMath && bossPellets && bossGold && jeepSlide &&
               sawmillLoaded && sawmillSize && sawmillCups && sawmillDoor &&
               sawmillSpawn && sawmillMonsters == 10 && sawmillSpiders == 0 &&
               sawmillGrenadiers == 3 && sawmillTwoFloors &&
@@ -2371,7 +2404,8 @@ void Game::runSmoke()
               roofLoaded && roofSize && roofBossStats && roofPlatforms &&
               roofDoorLocked && roofGrenade4 && roofBossBreaks &&
               roofDiamonds && roofMask && roofSlide && roofWave2 &&
-              roofWave3 && roofLexa && roofLexaDown && roofFinalWin &&
+              roofWave3 && roofLexa && roofLexaNoResize && roofLexaDown &&
+              roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");
 }

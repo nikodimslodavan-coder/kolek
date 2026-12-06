@@ -408,7 +408,8 @@ void Game::drawJewelry()
         SDL_Color glow = (jw.type == 0) ? SDL_Color{150, 205, 255, 255}
                        : (jw.type == 1) ? SDL_Color{130, 240, 160, 255}
                        : (jw.type == 2) ? SDL_Color{255, 210, 110, 255}
-                                        : SDL_Color{140, 225, 255, 255};
+                       : (jw.type == 3) ? SDL_Color{140, 225, 255, 255}
+                                        : SDL_Color{255, 205, 80, 255};
         addLight(jw.x + 5.0f, jw.y + 5.0f, 22.0f, glow, 34.0f);
     }
 }
@@ -455,8 +456,8 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         SDL_SetRenderDrawColor(ren, 255, 244, 190, 200);
         SDL_Rect gl{x + 2, yy + 5, 2, 1};
         SDL_RenderFillRect(ren, &gl);
-    } else {
-        // бриллиант из поверженного босса: голубой ромб с белым бликом
+    } else if (type == 3) {
+        // бриллиант из поверженного босса крыши: голубой ромб с белым бликом
         fillTriangle(x + 5, yy, x + 1, yy + 4, x + 9, yy + 4,
                      SDL_Color{188, 238, 255, 255});
         fillTriangle(x + 1, yy + 4, x + 9, yy + 4, x + 5, yy + 11,
@@ -468,6 +469,17 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         SDL_SetRenderDrawColor(ren, 248, 254, 255, 240);
         SDL_Rect gl{x + 3, yy + 2, 2, 2};
         SDL_RenderFillRect(ren, &gl);
+    } else {
+        // золотой слиток из босса парковки: трапеция с бликом
+        fillTriangle(x + 1, yy + 10, x + 9, yy + 10, x + 8, yy + 4,
+                     SDL_Color{242, 184, 48, 255});
+        fillTriangle(x + 1, yy + 10, x + 8, yy + 4, x + 2, yy + 4,
+                     SDL_Color{255, 220, 110, 255});
+        SDL_SetRenderDrawColor(ren, 255, 244, 178, 245);
+        SDL_Rect gl{x + 3, yy + 5, 4, 1};
+        SDL_RenderFillRect(ren, &gl);
+        SDL_SetRenderDrawColor(ren, 170, 112, 22, 220);
+        SDL_RenderDrawLine(ren, x + 1, yy + 10, x + 9, yy + 10);
     }
 }
 

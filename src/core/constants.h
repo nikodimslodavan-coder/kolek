@@ -65,9 +65,11 @@ constexpr float MANSION_AGGRO_MUL = 1.15f;        // +15% к дистанции 
 constexpr float MANSION_SUITCASE_INTERVAL = 4.0f; // чемоданы на 2-м и 5-м этажах
 // паук, браток с битой, браток с пистолетом, доберман, босс, метатель гранат
 constexpr int   KILL_SCORE[6]  = {200, 100, 300, 250, BOSS_SCORE, 400};
-constexpr int   DIAMOND_SCORE  = 5000;  // бриллиант из поверженного босса
+constexpr int   DIAMOND_SCORE  = 5000;  // бриллиант из поверженного босса крыши
 constexpr int   DIAMOND_DROPS  = 5;     // сколько бриллиантов выпадает
-constexpr int   JEWEL_SCORE[4] = {200, 400, 600, DIAMOND_SCORE}; // украшения
+constexpr int   GOLD_SCORE     = 2500;  // золотой слиток из босса парковки
+constexpr int   GOLD_DROPS     = 5;     // сколько слитков выпадает
+constexpr int   JEWEL_SCORE[5] = {200, 400, 600, DIAMOND_SCORE, GOLD_SCORE};
 constexpr float MASK_TIME      = 3.2f;  // анимация снятия маски с трупа
 
 enum GameState {

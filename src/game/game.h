@@ -154,7 +154,7 @@ struct Game {
 
     bool init(SDL_Renderer* r);
     void resetWorld(int index);
-    int  spawnBossDiamonds(float cx, float feetY);
+    int  spawnBossLoot(float cx, float feetY, int type);
     void spawnRoofFoe(int type, int tx, int ty);
     void beginRoofStage(int stage);
     bool checkRoofStages();
