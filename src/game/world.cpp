@@ -19,7 +19,9 @@ void Game::resetWorld(int index)
     roofMaskPlayed = false;
     roofMaskThud = false;
     maskTimer = 0;
+    caseTimer = 0;
     slideInLevel = false;
+    slideResumeStage = 0;
 
     player = Body{};
     player.w = 10;
@@ -534,16 +536,13 @@ void Game::resetWorld(int index)
     state = ST_PLAY;
 }
 
-int Game::spawnBossLoot(float cx, float feetY, int type)
+int Game::spawnLootSpread(float cx, float feetY, const std::vector<int>& types)
 {
-    // Из поверженного босса выпадает пять наград: на крыше — бриллианты по
-    // 5000, на парковке — золотые слитки по 2500. Раскладываем их веером по
-    // полу вокруг места гибели: выбираем ближайшие свободные точки, чтобы
-    // награда не застряла в стене или вентблоке.
+    // Награды выпадают веером по полу вокруг места гибели: выбираем ближайшие
+    // свободные точки, чтобы ничего не застряло в стене или вентблоке.
     if (lvl.w <= 0 || lvl.h <= 0) return 0;
     if (feetY <= 0.0f) feetY = (lvl.h - 2) * 16.0f;
     const float jy = feetY - 12.0f;
-    const int drops = (type == 4) ? GOLD_DROPS : DIAMOND_DROPS;
 
     std::vector<float> freeX;
     freeX.reserve(static_cast<size_t>(lvl.w) * 4);
@@ -553,7 +552,8 @@ int Game::spawnBossLoot(float cx, float feetY, int type)
     }
 
     int spawned = 0;
-    while (spawned < drops && !freeX.empty()) {
+    for (int type : types) {
+        if (freeX.empty()) break;
         size_t best = 0;
         float bestD = 1e30f;
         for (size_t i = 0; i < freeX.size(); ++i) {
@@ -565,7 +565,7 @@ int Game::spawnBossLoot(float cx, float feetY, int type)
         }
         float px = freeX[best];
         freeX.erase(freeX.begin() + static_cast<int>(best));
-        // Соседние точки убираем, чтобы бриллианты не слипались в кучу.
+        // Соседние точки убираем, чтобы награды не слипались в кучу.
         for (size_t i = 0; i < freeX.size();) {
             if (std::fabs(freeX[i] - px) < 12.0f)
                 freeX.erase(freeX.begin() + static_cast<int>(i));
@@ -579,15 +579,48 @@ int Game::spawnBossLoot(float cx, float feetY, int type)
         jw.type = type;
         jw.phase = rndf(rngState, 0.0f, 6.28f);
         jewelry.push_back(jw);
-        SDL_Color c1 = (type == 4) ? SDL_Color{255, 208, 90, 255}
-                                   : SDL_Color{150, 225, 255, 255};
-        SDL_Color c2 = (type == 4) ? SDL_Color{255, 244, 180, 255}
-                                   : SDL_Color{245, 252, 255, 255};
+
+        SDL_Color c1 = SDL_Color{150, 225, 255, 255};
+        SDL_Color c2 = SDL_Color{245, 252, 255, 255};
+        if (type == 4) {
+            c1 = SDL_Color{255, 208, 90, 255};
+            c2 = SDL_Color{255, 244, 180, 255};
+        } else if (type == 5) {
+            c1 = SDL_Color{150, 220, 130, 255};
+            c2 = SDL_Color{230, 255, 190, 255};
+        } else if (type == 0) {
+            c1 = SDL_Color{150, 205, 255, 255};
+        } else if (type == 1) {
+            c1 = SDL_Color{130, 240, 160, 255};
+        } else if (type == 2) {
+            c1 = SDL_Color{255, 210, 110, 255};
+        }
         spawnSparkle(px, jy + 4.0f, 12, c1);
         spawnSparkle(px, jy + 4.0f, 6, c2);
         ++spawned;
     }
     return spawned;
+}
+
+int Game::spawnBossLoot(float cx, float feetY, int type)
+{
+    // На крыше из экзоскелета выпадают бриллианты, на парковке — слитки.
+    const int drops = (type == 4) ? GOLD_DROPS : DIAMOND_DROPS;
+    std::vector<int> types(static_cast<size_t>(drops), type);
+    return spawnLootSpread(cx, feetY, types);
+}
+
+void Game::spawnLexaLoot(float cx, float feetY)
+{
+    // Из Лёхи выпадают пять бриллиантов, семь разных украшений и чемодан.
+    // Чемодан кладём в список последним: подобрать его можно только когда
+    // остальные награды уже собраны.
+    std::vector<int> types;
+    types.reserve(DIAMOND_DROPS + LEXA_JEWELS + 1);
+    for (int i = 0; i < DIAMOND_DROPS; ++i) types.push_back(3);
+    for (int i = 0; i < LEXA_JEWELS; ++i) types.push_back(i % 3);
+    types.push_back(5);
+    spawnLootSpread(cx, feetY, types);
 }
 
 void Game::spawnRoofFoe(int type, int tx, int ty)
@@ -718,6 +751,30 @@ void Game::beginMaskSlide()
     slideNextLevel = -1;
     slideWallScene = false;
     slideInLevel = true;
+    slideResumeStage = 2;
+    state = ST_SLIDE;
+}
+
+void Game::beginCaseCutscene()
+{
+    // После поднятого чемодана — полноэкранная сцена, как он открывается.
+    // Игрок стоит на месте, таймер крутит анимацию.
+    caseTimer = 0.0f;
+    player.vx = player.vy = 0;
+    state = ST_CASE;
+}
+
+void Game::beginCaseSlide()
+{
+    // Слайд после анимации чемодана. Бой уже закончен: по закрытию просто
+    // возвращаемся на арену, где открыта дверь к выходу.
+    slideTexts.clear();
+    slideTexts.push_back("ПРИВЕТ ТЕБЕ ОТ БРАТВЫ, БРАТОК");
+    slideIndex = 0;
+    slideNextLevel = -1;
+    slideWallScene = false;
+    slideInLevel = true;
+    slideResumeStage = 0;
     state = ST_SLIDE;
 }
 

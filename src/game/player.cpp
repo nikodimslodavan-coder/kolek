@@ -342,19 +342,23 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
         if (m.type == 4) {
             // На крыше босс гибнет в четыре этапа: экзоскелет, две волны
             // братков и только потом сам Лёха. Дверь открывается лишь
-            // после Лёхи. Бриллианты выпадают только из экзоскелета на
-            // крыше, а из босса парковки — золотые слитки. Из Лёхи —
-            // ничего.
+            // после Лёхи. Из экзоскелета выпадают бриллианты, из босса
+            // парковки — золотые слитки, а из Лёхи — чемодан, пять
+            // бриллиантов и семь украшений.
             const bool roofExo = (levelIndex == 7 && !m.lexa);
             if (roofExo) {
                 roofExoDead = true;
             } else {
                 bossDefeated = true;
             }
-            if (levelIndex == 7 && !m.lexa)
-                spawnBossLoot(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h, 3);
-            else if (levelIndex == 3)
-                spawnBossLoot(m.b.x + m.b.w * 0.5f, m.b.y + m.b.h, 4);
+            const float lootX = m.b.x + m.b.w * 0.5f;
+            const float lootY = m.b.y + m.b.h;
+            if (levelIndex == 7) {
+                if (m.lexa) spawnLexaLoot(lootX, lootY);
+                else spawnBossLoot(lootX, lootY, 3);
+            } else if (levelIndex == 3) {
+                spawnBossLoot(lootX, lootY, 4);
+            }
         }
         SDL_Color blood = (m.type == 0) ? SDL_Color{150, 40, 45, 255}
                         : (m.type == 3) ? SDL_Color{120, 26, 34, 255}

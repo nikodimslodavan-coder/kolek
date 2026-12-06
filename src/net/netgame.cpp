@@ -479,6 +479,12 @@ void Game::mpApplyRemoteJewel(int index)
     Jewel& jw = jewelry[index];
     if (jw.taken) return;
     jw.taken = true;
+    if (jw.type == 5) {
+        // Чемодан не даёт очков: у него отдельная сцена.
+        spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 18,
+                     SDL_Color{150, 220, 130, 255});
+        return;
+    }
     score += JEWEL_SCORE[jw.type];
     SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
                     : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
@@ -591,6 +597,29 @@ void Game::mpApplyWorld(const std::string& data)
                                         : (lvl.h - 2) * 16.0f;
             }
             spawnBossLoot(dropX, dropFeet, 3);
+        }
+    }
+
+    // Из Лёхи выпадают пять бриллиантов, семь украшений и чемодан. Хост
+    // рассыпал их, когда его список украшений вырос до 18 (5 бриллиантов
+    // экзоскелета + 13 наград Лёхи), — повторяем у последней известной
+    // позиции Лёхи.
+    if (levelIndex == 7 && roofStage >= 4 &&
+        static_cast<int>(f[7].size()) >=
+            DIAMOND_DROPS * 2 + LEXA_JEWELS + 1) {
+        bool hasCase = false;
+        for (const Jewel& jw : jewelry)
+            if (jw.type == 5) hasCase = true;
+        if (!hasCase) {
+            float dropX = (bossDropX > 0.0f) ? bossDropX : lvl.w * 8.0f;
+            float dropFeet = bossDropFeet;
+            if (dropFeet <= 0.0f) {
+                int tx = lvl.w / 2, fy = 0;
+                while (fy < lvl.h && !lvl.solid(tx, fy)) ++fy;
+                dropFeet = (fy < lvl.h) ? fy * 16.0f
+                                        : (lvl.h - 2) * 16.0f;
+            }
+            spawnLexaLoot(dropX, dropFeet);
         }
     }
 

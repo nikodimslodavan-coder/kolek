@@ -65,9 +65,30 @@ void Game::checkPickups()
     for (int i = 0; i < static_cast<int>(jewelry.size()); ++i) {
         Jewel& jw = jewelry[i];
         if (jw.taken) continue;
+        // Чемодан Лёхи поднимается последним: пока на арене остаются
+        // несобранные бриллианты или украшения, он лежит на месте.
+        if (jw.type == 5) {
+            bool lootLeft = false;
+            for (int j = 0; j < static_cast<int>(jewelry.size()); ++j) {
+                if (j != i && !jewelry[j].taken) {
+                    lootLeft = true;
+                    break;
+                }
+            }
+            if (lootLeft) continue;
+        }
         if (overlapRect(player.x, player.y, player.w, player.h,
                         jw.x - 2.0f, jw.y - 2.0f, 15.0f, 14.0f)) {
             jw.taken = true;
+            if (jw.type == 5) {
+                // Чемодан не даёт очков: он запускает финальную сцену с
+                // деньгами и слайд от братвы.
+                SDL_Color glint{150, 220, 130, 255};
+                spawnSparkle(jw.x + 5.0f, jw.y + 5.0f, 18, glint);
+                if (netMode == NET_CLIENT) mpSendJewel(i);
+                beginCaseCutscene();
+                return;
+            }
             score += JEWEL_SCORE[jw.type];
             SDL_Color glint = (jw.type == 0) ? SDL_Color{170, 220, 255, 255}
                             : (jw.type == 1) ? SDL_Color{140, 255, 170, 255}
@@ -145,6 +166,7 @@ void Game::beginSlides(int nextLevel)
     slideNextLevel = nextLevel;
     slideWallScene = false;
     slideInLevel = false;
+    slideResumeStage = 0;
 
     // Между первым и вторым этажом — короткая сцена с Лёхой.
     if (levelIndex == 0 && nextLevel == 1) {

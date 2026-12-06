@@ -86,6 +86,7 @@ struct Game {
     int slideNextLevel = -1;
     bool slideWallScene = false;  // слайд-«фотография» стены с надписью
     bool slideInLevel = false;    // слайд на арене: после него продолжается бой
+    int slideResumeStage = 0;     // какую стадию крыши запустить после слайда
 
     // Крыша особняка: четыре стадии финального боя.
     int roofStage = 0;            // 1 — экзоскелет, 2 — пистолеты,
@@ -94,6 +95,7 @@ struct Game {
     bool roofMaskPlayed = false;
     bool roofMaskThud = false;
     float maskTimer = 0;
+    float caseTimer = 0;          // анимация открытия чемодана Лёхи
 
     // DEV: секретная дверь и экран выбора уровня (Ctrl+R).
     RectF secretDoor{};
@@ -155,10 +157,14 @@ struct Game {
     bool init(SDL_Renderer* r);
     void resetWorld(int index);
     int  spawnBossLoot(float cx, float feetY, int type);
+    int  spawnLootSpread(float cx, float feetY, const std::vector<int>& types);
+    void spawnLexaLoot(float cx, float feetY);
     void spawnRoofFoe(int type, int tx, int ty);
     void beginRoofStage(int stage);
     bool checkRoofStages();
     void beginMaskSlide();
+    void beginCaseCutscene();
+    void beginCaseSlide();
     void startGame();
     void assignBind(SDL_Scancode sc);
     void loadControls();
@@ -301,6 +307,7 @@ struct Game {
     void drawRoofBoss(const Monster& m);
     void drawLexa(const Monster& m);
     void drawMaskCutscene();
+    void drawCaseCutscene();
     void drawBullets();
     void drawGrenades();
     void drawSuitcases();

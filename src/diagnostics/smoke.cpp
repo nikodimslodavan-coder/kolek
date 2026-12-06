@@ -1220,6 +1220,7 @@ void Game::runSmoke()
     bool roofMask = false, roofSlide = false;
     bool roofWave2 = false, roofWave3 = false;
     bool roofLexa = false, roofLexaDown = false, roofLexaNoResize = false;
+    bool roofCaseLocked = false, roofCaseCutscene = false, roofCaseSlide = false;
     bool roofFinalWin = false;
     int stationPitTiles = 0, stationMonsterCount = 0;
     int stationStairTiles = 0, stationStumpTiles = 0;
@@ -1853,14 +1854,69 @@ void Game::runSmoke()
                                      std::fabs(monsters[0].b.h - lexaH) < 0.01f);
                                 for (int i = 0; i < BOSS8_HP / 2; ++i)
                                     damageMonster(monsters[0], 1, 1.0f);
-                                // Из Лёхи никаких наград не выпадает.
-                                int lootLeft = 0;
-                                for (const Jewel& jw : jewelry)
-                                    if (!jw.taken &&
-                                        (jw.type == 3 || jw.type == 4))
-                                        ++lootLeft;
-                                roofLexaDown = (monsters[0].dead &&
-                                                bossDefeated && lootLeft == 0);
+                                // Из Лёхи выпадают пять бриллиантов, семь
+                                // разных украшений и чемодан последним.
+                                int lexaDiamonds = 0, lexaJewels = 0, lexaCases = 0;
+                                for (const Jewel& jw : jewelry) {
+                                    if (jw.taken) continue;
+                                    if (jw.type == 3) ++lexaDiamonds;
+                                    else if (jw.type <= 2) ++lexaJewels;
+                                    else if (jw.type == 5) ++lexaCases;
+                                }
+                                bool caseLast = (!jewelry.empty() &&
+                                                 jewelry.back().type == 5);
+                                roofLexaDown =
+                                    (monsters[0].dead && bossDefeated &&
+                                     lexaDiamonds == DIAMOND_DROPS &&
+                                     lexaJewels == LEXA_JEWELS &&
+                                     lexaCases == 1 && caseLast);
+
+                                // Пока остальные награды не собраны, чемодан
+                                // поднимать нельзя.
+                                const int caseIdx =
+                                    static_cast<int>(jewelry.size()) - 1;
+                                if (caseIdx >= 0) {
+                                    const Jewel& cw = jewelry[caseIdx];
+                                    player.x = cw.x - 1.0f;
+                                    player.y = cw.y - 1.0f;
+                                    player.vx = player.vy = 0;
+                                    player.grounded = true;
+                                    checkPickups();
+                                    roofCaseLocked =
+                                        (state == ST_PLAY &&
+                                         !jewelry[caseIdx].taken);
+                                }
+
+                                // Собираем всё, кроме чемодана.
+                                for (Jewel& jw : jewelry)
+                                    if (jw.type != 5) jw.taken = true;
+
+                                // Теперь чемодан поднимается и запускает
+                                // полноэкранную анимацию без очков.
+                                int scoreBeforeCase = score;
+                                const Jewel& cw = jewelry[caseIdx];
+                                player.x = cw.x - 1.0f;
+                                player.y = cw.y - 1.0f;
+                                player.vx = player.vy = 0;
+                                player.grounded = true;
+                                checkPickups();
+                                roofCaseCutscene =
+                                    (state == ST_CASE &&
+                                     jewelry[caseIdx].taken &&
+                                     score == scoreBeforeCase);
+                                Input okay2;
+                                okay2.confirm = true;
+                                update(1.0f / 120.0f, okay2);
+                                roofCaseSlide =
+                                    (state == ST_SLIDE && slideInLevel &&
+                                     slideResumeStage == 0 &&
+                                     slideTexts.size() == 1 &&
+                                     slideTexts[0] ==
+                                         "ПРИВЕТ ТЕБЕ ОТ БРАТВЫ, БРАТОК");
+                                update(1.0f / 120.0f, okay2);
+                                roofCaseCutscene =
+                                    roofCaseCutscene && state == ST_PLAY &&
+                                    roofStage == 4;
                             }
                         }
 
@@ -1936,18 +1992,21 @@ void Game::runSmoke()
                 : 0);
     SDL_Log("roof: loaded=%d size=%dx%d boss=%d platforms=%d locked=%d "
             "grenades4=%d breaks=%d diamonds=%d mask=%d slide=%d wave2=%d "
-            "wave3=%d lexa=%d lexaresize=%d lexadown=%d finalwin=%d ok=%d",
+            "wave3=%d lexa=%d lexaresize=%d lexadown=%d caselock=%d case=%d "
+            "caseslide=%d finalwin=%d ok=%d",
             roofLoaded ? 1 : 0, roofW, roofH, roofBossCount,
             roofPlatformTiles, roofDoorLocked ? 1 : 0,
             roofGrenade4 ? 1 : 0, roofBossBreaks ? 1 : 0,
             roofDiamonds ? 1 : 0, roofMask ? 1 : 0, roofSlide ? 1 : 0,
             roofWave2 ? 1 : 0, roofWave3 ? 1 : 0, roofLexa ? 1 : 0,
             roofLexaNoResize ? 1 : 0, roofLexaDown ? 1 : 0,
-            roofFinalWin ? 1 : 0,
+            roofCaseLocked ? 1 : 0, roofCaseCutscene ? 1 : 0,
+            roofCaseSlide ? 1 : 0, roofFinalWin ? 1 : 0,
             (roofLoaded && roofSize && roofBossStats && roofPlatforms &&
              roofDoorLocked && roofGrenade4 && roofBossBreaks &&
              roofDiamonds && roofMask && roofSlide && roofWave2 &&
              roofWave3 && roofLexa && roofLexaNoResize && roofLexaDown &&
+             roofCaseLocked && roofCaseCutscene && roofCaseSlide &&
              roofFinalWin)
                 ? 1
                 : 0);
@@ -2405,6 +2464,7 @@ void Game::runSmoke()
               roofDoorLocked && roofGrenade4 && roofBossBreaks &&
               roofDiamonds && roofMask && roofSlide && roofWave2 &&
               roofWave3 && roofLexa && roofLexaNoResize && roofLexaDown &&
+              roofCaseLocked && roofCaseCutscene && roofCaseSlide &&
               roofFinalWin &&
               menuOk && devSecretOk && netOk && worldOk && worldTick;
     SDL_Log("smoke %s", ok ? "OK" : "FAIL");

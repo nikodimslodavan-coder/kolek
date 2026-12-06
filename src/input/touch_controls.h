@@ -86,6 +86,7 @@ struct TouchControls {
                 add(TB_SHOOT); add(TB_BACK);
                 break;
             case ST_MASK:
+            case ST_CASE:
                 add(TB_SHOOT); add(TB_BACK);
                 break;
             case ST_WIN:

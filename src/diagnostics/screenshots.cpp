@@ -648,6 +648,20 @@ void Game::makeScenarios()
     screenshot("shot_roof_loot.bmp");
     SDL_RenderPresent(ren);
 
+    // 6m3b — чемодан Лёхи открывается: внутри пачки долларов
+    resetWorld(7);
+    state = ST_CASE;
+    caseTimer = CASE_TIME * 0.8f;
+    render();
+    screenshot("shot_roof_case.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6m3c — слайд от братвы после анимации чемодана
+    beginCaseSlide();
+    render();
+    screenshot("shot_roof_case_slide.bmp");
+    SDL_RenderPresent(ren);
+
     // 6m4 — полноэкранная сцена: с головы трупа срывают маску
     resetWorld(7);
     state = ST_MASK;
@@ -700,6 +714,23 @@ void Game::makeScenarios()
     introTimer = 20.0f;
     render();
     screenshot("shot_roof_lexa.bmp");
+    SDL_RenderPresent(ren);
+
+    // 6m8 — из Лёхи выпали бриллианты, украшения и чемодан
+    resetWorld(7);
+    state = ST_PLAY;
+    monsters.clear();
+    bossDefeated = true;
+    spawnLexaLoot(40 * 16.0f, 17 * 16.0f);
+    player.x = 33 * 16.0f + 3.0f;
+    player.y = 17 * 16.0f - PLAYER_H;
+    player.facing = 1;
+    player.vx = player.vy = 0;
+    player.grounded = true;
+    snapCamera();
+    introTimer = 20.0f;
+    render();
+    screenshot("shot_roof_lexa_loot.bmp");
     SDL_RenderPresent(ren);
 
     // 6n — дверь на крыше после победы над Лёхой

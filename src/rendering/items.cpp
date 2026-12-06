@@ -409,6 +409,7 @@ void Game::drawJewelry()
                        : (jw.type == 1) ? SDL_Color{130, 240, 160, 255}
                        : (jw.type == 2) ? SDL_Color{255, 210, 110, 255}
                        : (jw.type == 3) ? SDL_Color{140, 225, 255, 255}
+                       : (jw.type == 5) ? SDL_Color{150, 220, 130, 255}
                                         : SDL_Color{255, 205, 80, 255};
         addLight(jw.x + 5.0f, jw.y + 5.0f, 22.0f, glow, 34.0f);
     }
@@ -469,7 +470,7 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         SDL_SetRenderDrawColor(ren, 248, 254, 255, 240);
         SDL_Rect gl{x + 3, yy + 2, 2, 2};
         SDL_RenderFillRect(ren, &gl);
-    } else {
+    } else if (type == 4) {
         // золотой слиток из босса парковки: трапеция с бликом
         fillTriangle(x + 1, yy + 10, x + 9, yy + 10, x + 8, yy + 4,
                      SDL_Color{242, 184, 48, 255});
@@ -480,6 +481,26 @@ void Game::drawJewelIcon(int x, int y, int type, float bob)
         SDL_RenderFillRect(ren, &gl);
         SDL_SetRenderDrawColor(ren, 170, 112, 22, 220);
         SDL_RenderDrawLine(ren, x + 1, yy + 10, x + 9, yy + 10);
+    } else {
+        // чемодан Лёхи: коричневый саквояж с ручкой и латунным замком
+        SDL_SetRenderDrawColor(ren, 68, 42, 24, 255);
+        SDL_Rect body{x, yy + 4, 11, 8};
+        SDL_RenderFillRect(ren, &body);
+        SDL_SetRenderDrawColor(ren, 116, 74, 38, 255);
+        SDL_Rect top{x, yy + 4, 11, 2};
+        SDL_RenderFillRect(ren, &top);
+        SDL_SetRenderDrawColor(ren, 150, 100, 50, 255);
+        SDL_Rect trim{x, yy + 9, 11, 1};
+        SDL_RenderFillRect(ren, &trim);
+        SDL_SetRenderDrawColor(ren, 206, 168, 78, 255);
+        SDL_RenderDrawLine(ren, x + 3, yy + 4, x + 3, yy + 2);
+        SDL_RenderDrawLine(ren, x + 8, yy + 4, x + 8, yy + 2);
+        SDL_RenderDrawLine(ren, x + 3, yy + 2, x + 8, yy + 2);
+        SDL_Rect latch{x + 4, yy + 6, 3, 3};
+        SDL_RenderFillRect(ren, &latch);
+        SDL_SetRenderDrawColor(ren, 255, 232, 150, 220);
+        SDL_Rect gl{x + 5, yy + 7, 1, 1};
+        SDL_RenderFillRect(ren, &gl);
     }
 }
 

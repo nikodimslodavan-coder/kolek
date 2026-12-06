@@ -588,6 +588,135 @@ void Game::drawMaskCutscene()
     }
 }
 
+void Game::drawCaseCutscene()
+{
+    // Полноэкранная сцена: чемодан Лёхи открывается, внутри — пачки долларов.
+    const float t = clampf(caseTimer / CASE_TIME, 0.0f, 1.0f);
+    const float open = clampf((t - 0.18f) / 0.42f, 0.0f, 1.0f);
+    const float oe = open * open * (3.0f - 2.0f * open);
+    const float reveal = clampf((t - 0.46f) / 0.32f, 0.0f, 1.0f);
+
+    auto rect = [&](int x, int y, int w, int h, SDL_Color c) {
+        SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a);
+        SDL_Rect r{x, y, w, h};
+        SDL_RenderFillRect(ren, &r);
+    };
+
+    // Ночной фон, тёплый свет и бетонный пол крыши.
+    SDL_SetRenderDrawColor(ren, 5, 4, 8, 255);
+    SDL_RenderFillRect(ren, nullptr);
+    for (int i = 0; i < 10; ++i)
+        rect(0, 16 + i * 20, VIEW_W, 20, SDL_Color{10, 10, 18, static_cast<Uint8>(14 + i * 3)});
+    rect(0, 206, VIEW_W, 66, SDL_Color{18, 15, 16, 255});
+    rect(0, 204, VIEW_W, 2, SDL_Color{44, 38, 36, 255});
+    fillCircle(240, 168, 120, SDL_Color{64, 56, 30, 26});
+    fillCircle(240, 168, 78, SDL_Color{96, 82, 42, 30});
+    fillCircle(240, 186, 46, SDL_Color{130, 112, 54, 28});
+
+    const int cx = 240;
+    const int left = cx - 92, right = cx + 92;
+    const int top = 158, bottom = 222;
+    const int bw = right - left;
+
+    const SDL_Color caseDark{72, 46, 28, 255};
+    const SDL_Color caseMid{104, 68, 38, 255};
+    const SDL_Color caseTrim{146, 100, 52, 255};
+    const SDL_Color caseLight{178, 128, 66, 255};
+    const SDL_Color brass{222, 184, 84, 255};
+    const SDL_Color lining{88, 24, 30, 255};
+
+    // Тень под чемоданом.
+    rect(left + 8, bottom + 2, bw - 16, 6, SDL_Color{0, 0, 0, 90});
+
+    // Крышка: закрытая накрывает корпус, затем откидывается назад.
+    const int lidBaseY = top + 2;
+    const int lidH = static_cast<int>(64.0f * (1.0f - oe * 0.82f));
+    const int lidTop = lidBaseY - lidH;
+    rect(left + 6, lidTop, bw - 12, lidH, caseDark);
+    rect(left + 6, lidTop, bw - 12, 4, caseMid);
+    if (oe > 0.12f) {
+        const int inH = std::max(4, lidH - 10);
+        rect(left + 12, lidTop + 6, bw - 24, inH, lining);
+        rect(cx - 34, lidTop + 6, 6, inH, SDL_Color{158, 126, 72, 255});
+        rect(cx + 28, lidTop + 6, 6, inH, SDL_Color{158, 126, 72, 255});
+    }
+
+    // Корпус чемодана.
+    rect(left, top, bw, bottom - top, caseDark);
+    rect(left, top, bw, 5, caseMid);
+    rect(left, top, 7, bottom - top, caseTrim);
+    rect(right - 7, top, 7, bottom - top, caseTrim);
+    rect(left, bottom - 8, bw, 8, caseDark);
+    rect(left, bottom - 8, bw, 3, caseTrim);
+    // Уголки и заклёпки.
+    rect(left + 1, top + 1, 4, 4, brass);
+    rect(right - 5, top + 1, 4, 4, brass);
+    rect(left + 1, bottom - 5, 4, 4, brass);
+    rect(right - 5, bottom - 5, 4, 4, brass);
+
+    // Внутренняя обивка и пачки долларов.
+    rect(left + 8, top + 6, bw - 16, bottom - top - 14, lining);
+    if (reveal > 0.0f) {
+        const int stacks = 7;
+        for (int i = 0; i < stacks; ++i) {
+            float local = clampf((reveal - i * 0.05f) / 0.65f, 0.0f, 1.0f);
+            int sh = 9 + (i * 5) % 7;
+            int sx = left + 14 + i * 23;
+            int baseY = 208 - (i % 3) * 2;
+            int sy = baseY - sh - static_cast<int>((1.0f - local) * 16.0f);
+            if (sx + 21 > right - 10) break;
+            rect(sx, sy, 21, sh, SDL_Color{48, 122, 62, 255});
+            rect(sx + 2, sy + 2, 17, 2, SDL_Color{104, 186, 108, 255});
+            rect(sx, sy + sh / 2, 21, 2, SDL_Color{24, 70, 40, 255});
+            rect(sx + 3, sy + sh / 2 + 3, 5, 1, SDL_Color{214, 240, 198, 220});
+        }
+        // Верхняя пачка с бумажной лентой.
+        if (reveal > 0.55f) {
+            int sy = 176 - static_cast<int>((1.0f - reveal) * 18.0f);
+            rect(cx - 26, sy, 52, 13, SDL_Color{58, 140, 70, 255});
+            rect(cx - 26, sy, 52, 3, SDL_Color{118, 202, 118, 255});
+            rect(cx - 4, sy - 2, 8, 17, SDL_Color{224, 210, 168, 255});
+            rect(cx - 2, sy, 4, 13, SDL_Color{168, 152, 112, 255});
+        }
+    }
+
+    // Передняя стенка и замки.
+    rect(left + 4, bottom - 10, bw - 8, 10, caseMid);
+    rect(left + 4, bottom - 10, bw - 8, 3, caseLight);
+    const int latchOff = static_cast<int>(oe * 12.0f);
+    rect(cx - 34 - latchOff, top - 1, 12, 6, brass);
+    rect(cx + 22 + latchOff, top - 1, 12, 6, brass);
+    rect(cx - 30 - latchOff, top + 1, 4, 2, SDL_Color{255, 240, 170, 255});
+    rect(cx + 26 + latchOff, top + 1, 4, 2, SDL_Color{255, 240, 170, 255});
+
+    // Блики и искры от денег.
+    if (reveal > 0.2f) {
+        for (int i = 0; i < 14; ++i) {
+            int sx = left + 20 + (i * 37) % (bw - 40);
+            int sy = 164 + (i * 23) % 44;
+            Uint8 a = static_cast<Uint8>(50 + 160 * reveal);
+            rect(sx, sy, 2, 2, SDL_Color{220, 255, 190, a});
+        }
+    }
+
+    // Кинематографические полосы и сканлайны.
+    rect(0, 0, VIEW_W, 20, SDL_Color{0, 0, 0, 255});
+    rect(0, VIEW_H - 20, VIEW_W, 20, SDL_Color{0, 0, 0, 255});
+    for (int y = 22; y < VIEW_H - 22; y += 3)
+        rect(0, y, VIEW_W, 1, SDL_Color{0, 0, 0, 18});
+
+    if (t > 0.72f) {
+        pixfont::drawTextCentered(ren, VIEW_W / 2, 30, "ЧЕМОДАН ЛЁХИ", 1,
+                                  SDL_Color{226, 204, 150, 255});
+    }
+    if (t > 0.88f && std::fmod(titleBlink, 1.15f) < 0.78f) {
+        pixfont::drawTextCentered(ren, VIEW_W / 2, VIEW_H - 30,
+                                  touch.enabled ? "ОК - ДАЛЬШЕ"
+                                                : "ENTER - ДАЛЬШЕ", 1,
+                                  SDL_Color{220, 200, 160, 255});
+    }
+}
+
 void Game::drawSlideScreen()
 {
     SDL_SetRenderDrawColor(ren, 6, 4, 8, 238);

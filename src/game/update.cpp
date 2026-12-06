@@ -250,22 +250,32 @@ void Game::update(float dt, const Input& in)
         }
         return;
     }
+    if (state == ST_CASE) {
+        caseTimer += dt;
+        if (in.confirm || in.back || caseTimer >= CASE_TIME + 0.6f) {
+            beginCaseSlide();
+        }
+        return;
+    }
     if (state == ST_SLIDE) {
         if (in.confirm || in.back) {
             ++slideIndex;
             if (slideIndex >= static_cast<int>(slideTexts.size())) {
                 int next = slideNextLevel;
                 bool inLevel = slideInLevel;
+                int resumeStage = slideResumeStage;
                 slideNextLevel = -1;
                 slideIndex = 0;
                 slideTexts.clear();
                 slideWallScene = false;
                 slideInLevel = false;
+                slideResumeStage = 0;
                 if (inLevel) {
-                    // Слайд на арене: возвращаемся в бой и выпускаем
-                    // следующую волну братков.
+                    // Слайд на арене: возвращаемся в бой. После маски
+                    // запускаем следующую волну, после чемодана — просто
+                    // продолжаем: дверь уже открыта.
                     state = ST_PLAY;
-                    beginRoofStage(2);
+                    if (resumeStage > 0) beginRoofStage(resumeStage);
                     spawnSparkle(player.x + player.w * 0.5f,
                                  player.y + player.h * 0.5f, 26,
                                  SDL_Color{255, 220, 130, 255});

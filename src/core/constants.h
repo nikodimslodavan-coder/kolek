@@ -69,13 +69,15 @@ constexpr int   DIAMOND_SCORE  = 5000;  // бриллиант из поверж�
 constexpr int   DIAMOND_DROPS  = 5;     // сколько бриллиантов выпадает
 constexpr int   GOLD_SCORE     = 2500;  // золотой слиток из босса парковки
 constexpr int   GOLD_DROPS     = 5;     // сколько слитков выпадает
-constexpr int   JEWEL_SCORE[5] = {200, 400, 600, DIAMOND_SCORE, GOLD_SCORE};
+constexpr int   LEXA_JEWELS    = 7;     // разных украшений из Лёхи
+constexpr int   JEWEL_SCORE[6] = {200, 400, 600, DIAMOND_SCORE, GOLD_SCORE, 0};
 constexpr float MASK_TIME      = 3.2f;  // анимация снятия маски с трупа
+constexpr float CASE_TIME      = 3.4f;  // анимация открытия чемодана
 
 enum GameState {
     ST_TITLE = 0, ST_PLAY = 1, ST_WIN = 2, ST_DYING = 3, ST_GAMEOVER = 4,
     ST_SETTINGS = 5, ST_SLIDE = 6, ST_LEVEL_SELECT = 7,
-    ST_MULTIPLAYER = 8, ST_LOBBY = 9, ST_MASK = 10
+    ST_MULTIPLAYER = 8, ST_LOBBY = 9, ST_MASK = 10, ST_CASE = 11
 };
 
 constexpr int AVATAR_COUNT = 6;
