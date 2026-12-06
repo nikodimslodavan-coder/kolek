@@ -1292,9 +1292,9 @@ void Game::runSmoke()
                            cups[1].tx == 25 && cups[1].ty == 7 &&
                            cups[2].tx == 44 && cups[2].ty == 13);
             sawmillDoor = (std::fabs(door.x - 96 * TILE) < 0.1f &&
-                           std::fabs(door.y - 9 * TILE) < 0.1f &&
+                           std::fabs(door.y - 8 * TILE) < 0.1f &&
                            std::fabs(door.w - 2 * TILE) < 0.1f &&
-                           std::fabs(door.h - 2 * TILE) < 0.1f);
+                           std::fabs(door.h - 3 * TILE) < 0.1f);
             sawmillSpawnX = player.x;
             sawmillSpawnY = player.y;
             sawmillSpawn = (std::fabs(player.x - (3 * TILE + 3.0f)) < 0.1f &&
@@ -1560,9 +1560,9 @@ void Game::runSmoke()
                                    hasCup(50, 57) && hasCup(50, 37) &&
                                    hasCup(55, 17));
                     mansionDoor = (std::fabs(door.x - 70 * TILE) < 0.1f &&
-                                   std::fabs(door.y - 6 * TILE) < 0.1f &&
+                                   std::fabs(door.y - 5 * TILE) < 0.1f &&
                                    std::fabs(door.w - 2 * TILE) < 0.1f &&
-                                   std::fabs(door.h - 2 * TILE) < 0.1f);
+                                   std::fabs(door.h - 3 * TILE) < 0.1f);
                     mansionSpawnX = player.x;
                     mansionSpawnY = player.y;
                     mansionSpawn =
