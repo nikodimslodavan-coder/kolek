@@ -2383,9 +2383,9 @@ void Game::runSmoke()
         guest.host = false; guest.local = false;
         netPlayers.push_back(guest);
     }
-    mpStartCoop(24680, 3, 1);
+    mpStartCoop(24680, 7, 1);
     netGame = true;
-    bool dmStartOk = (mpMode == 1 && state == ST_PLAY && levelIndex == 3 &&
+    bool dmStartOk = (mpMode == 1 && state == ST_PLAY && levelIndex == 7 &&
                       monsters.empty() && cups.empty() && dmHp == DM_HP &&
                       netPlayers.size() == 2 && netRemotes.size() == 1);
 
@@ -2431,7 +2431,7 @@ void Game::runSmoke()
     tracers.clear();
     NetEvent dmFireEv;
     dmFireEv.type = NET_EV_PAYLOAD;
-    dmFireEv.data = "DMFIRE|1|3|100|120|0|1";
+    dmFireEv.data = "DMFIRE|1|7|100|120|0|1";
     handleNetEvent(dmFireEv);
     bool dmFireOk = (static_cast<int>(tracers.size()) == PELLET_COUNT);
 

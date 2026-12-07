@@ -180,7 +180,7 @@ void Game::drawHUD()
         }
     }
     std::string floorText = dmMode
-        ? "ПАРКОВКА - DEATHMATCH"
+        ? "КРЫША - DEATHMATCH"
         : roofLevel
         ? "КРЫША ОСОБНЯКА"
         : bossLevel

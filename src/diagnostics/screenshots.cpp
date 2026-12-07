@@ -106,7 +106,7 @@ void Game::makeScenarios()
     netChat.clear();
     netStatus.clear();
 
-    // 0e — сетевой DEATHMATCH: парковка, здоровье и таблица фрагов
+    // 0e - сетевой DEATHMATCH: крыша, здоровье и таблица фрагов
     resetWorld(0);
     netMode = NET_HOST;
     netLocalId = 1;
@@ -127,7 +127,14 @@ void Game::makeScenarios()
         c.id = 3; c.name = "ТОЛЯН"; c.avatar = 2;
         netPlayers.push_back(c);
     }
-    mpStartCoop(1357, 3, 1);
+    mpStartCoop(1357, 7, 1);
+    // Для кадра ставим соперников рядом с Коляном, хотя в бою они
+    // возрождаются в разных концах крыши.
+    for (size_t i = 0; i < netRemotes.size(); ++i) {
+        netRemotes[i].body.x = netRemotes[i].targetX =
+            player.x + 42.0f + i * 38.0f;
+        netRemotes[i].body.y = netRemotes[i].targetY = player.y;
+    }
     dmHp = 70;
     dmFrags = 4;
     netPlayers[0].frags = 4;

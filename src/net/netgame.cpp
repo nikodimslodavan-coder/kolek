@@ -328,12 +328,19 @@ void Game::mpSpawnRemotes()
 
 float Game::mpDmSpawnX(int id) const
 {
+    // На крыше много места: раскидываем точки возрождения по всей арене,
+    // чтобы никто не появлялся вплотную к сопернику.
     int slot = 0;
     for (const NetPlayer& p : netPlayers) {
         if (p.id == id) break;
         ++slot;
     }
-    return lvl.spawnPX + (slot % NET_MAX_PLAYERS) * 20.0f;
+    int count = std::max(1, static_cast<int>(netPlayers.size()));
+    float x = lvl.w * TILE * (slot + 0.5f) / count - 5.0f;
+    // Не ставим игрока в твёрдый блок: сдвигаем вправо до свободного места.
+    for (int i = 0; i < 40 && lvl.solidRect(x, lvl.spawnPY, 10.0f, 10.0f); ++i)
+        x += 8.0f;
+    return x;
 }
 
 void Game::mpToggleMode()
@@ -385,7 +392,7 @@ void Game::mpStartCoop(uint32_t seed, int level, int mode)
     mpSpawnRemotes();
 
     if (mpMode == 1) {
-        // Разводим игроков по свободному пятачку у левого края парковки.
+        // Разводим игроков по всей крыше, чтобы никто не стартовал рядом.
         for (const NetPlayer& p : netPlayers) {
             float x = mpDmSpawnX(p.id);
             if (p.local) {
@@ -426,8 +433,9 @@ void Game::mpStartGame()
     netGame = true;
     netStatus.clear();
     netStopAdvertising();
-    // DEATHMATCH проходит на ночной парковке: ровная арена без пропастей.
-    int level = (mpMode == 1) ? 3 : 0;
+    // DEATHMATCH проходит на крыше особняка: ночное небо, ровный пол
+    // и площадки-зигзаги, по которым удобно кружить вокруг соперников.
+    int level = (mpMode == 1) ? 7 : 0;
     netBroadcast("START|" + std::to_string(level) + "|" +
                  std::to_string(seed) + "|" + std::to_string(mpMode));
     mpStartCoop(seed, level, mpMode);
