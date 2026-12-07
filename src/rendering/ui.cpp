@@ -1270,27 +1270,107 @@ void Game::drawDeathOverlay()
         limb(px + 10, py + 62, px + 5, py + 42, 6, skinShade);
         box(px + 1, py + 37, 8, 6, skin);
     } else if (fall) {
-        // Падение в шахту: Колян кувыркается в темноте, мимо летят полосы.
-        float u = clampf(t / 1.20f, 0.0f, 1.0f);
-        int cx = panel.x + 50;
-        int cy = panel.y + 16 + static_cast<int>(u * 66.0f);
-        int spin = static_cast<int>(u * 14.0f);
+        // Падение: Колян летит вниз плашмя и распластывается на полу, а под
+        // ним расползается красное пятно.
+        const float landT = 0.62f;
+        const float u = clampf(t / landT, 0.0f, 1.0f);
+        const float fallEase = u * u;
+        const float hit = clampf((t - landT) / 0.16f, 0.0f, 1.0f);
+        const float pool = clampf((t - landT + 0.04f) / 1.15f, 0.0f, 1.0f);
+        const int floorY = panel.y + 88;
 
+        // Тёмная шахта и каменный пол внизу.
         SDL_SetRenderDrawColor(ren, 112, 98, 86, 120);
         for (int i = 0; i < 4; ++i) {
-            int lx = cx - 20 + i * 13;
-            SDL_RenderDrawLine(ren, lx, panel.y + 4, lx, panel.y + 44);
+            int lx = panel.x + 18 + i * 18;
+            SDL_RenderDrawLine(ren, lx, panel.y + 4, lx, panel.y + 46);
+        }
+        box(panel.x + 4, floorY, 92, 3, SDL_Color{72, 60, 52, 255});
+        box(panel.x + 10, floorY + 3, 80, 2, SDL_Color{38, 30, 28, 255});
+
+        // Красное пятно: от точки удара расползается неровная лужа.
+        if (t >= landT - 0.03f) {
+            const int pcx = panel.x + 50;
+            const int pcy = floorY + 1;
+            const int pw = 10 + static_cast<int>(pool * 58.0f);
+            const int ph = 3 + static_cast<int>(pool * 7.0f);
+            fillCircle(pcx, pcy, 3 + static_cast<int>(pool * 9.0f),
+                       SDL_Color{92, 14, 22, 255});
+            box(pcx - pw / 2, pcy - ph / 2, pw, ph,
+                SDL_Color{118, 18, 28, 255});
+            box(pcx - pw / 3, pcy - ph / 2 - 1, pw * 2 / 3, ph + 1,
+                SDL_Color{146, 28, 36, 240});
+            for (int i = 0; i < 7; ++i) {
+                int dx = ((i * 19) % (pw + 10)) - (pw + 10) / 2;
+                int dy = ((i * 7) % 5) - 2;
+                box(pcx + dx, pcy + dy, 3 + (i % 2), 2,
+                    SDL_Color{104, 16, 24, 215});
+            }
+            // Брызги разлетаются в стороны в момент удара.
+            if (hit > 0.0f && hit < 1.0f) {
+                float k = 1.0f - hit;
+                for (int i = 0; i < 8; ++i) {
+                    int side = (i % 2) ? 1 : -1;
+                    int dx = side * (10 + i * 4);
+                    int dy = -3 - (i % 3) * 2;
+                    box(pcx + static_cast<int>(dx * hit), floorY + dy,
+                        2, 2, SDL_Color{158, 40, 48,
+                                        static_cast<Uint8>(210 * k)});
+                }
+            }
         }
 
-        box(cx - 9 + spin / 4, cy, 18, 24, SDL_Color{52, 84, 148, 255});
-        box(cx - 9 + spin / 4, cy, 18, 3, SDL_Color{190, 58, 62, 255});
-        box(cx - 7 + spin / 3, cy - 14, 14, 15, SDL_Color{238, 190, 150, 255});
-        box(cx - 9 + spin / 3, cy - 16, 18, 5, SDL_Color{62, 40, 30, 255});
-        box(cx - 5 + spin / 3, cy + 23, 4, 13, SDL_Color{40, 52, 74, 255});
-        box(cx + 1 + spin / 3, cy + 23, 4, 13, SDL_Color{40, 52, 74, 255});
-        if (t > 1.05f) {
-            box(cx - 12, cy + 36, 24, 3, SDL_Color{150, 44, 50, 220});
-            box(cx - 4, cy + 34, 8, 2, SDL_Color{182, 60, 62, 200});
+        // Тело падает горизонтально, слегка выравниваясь в полёте.
+        int tilt = static_cast<int>((1.0f - u) * 8.0f);
+        int bodyY = panel.y - 22 +
+                    static_cast<int>((floorY - 17 - (panel.y - 22)) * fallEase);
+        int bounce = 0;
+        if (t >= landT) {
+            float b = clampf((t - landT) / 0.55f, 0.0f, 1.0f);
+            bounce = -static_cast<int>(std::sin(b * 3.14159265f) * 4.0f *
+                                       (1.0f - b));
+        }
+        const int bx = panel.x + 12;
+        const int by = bodyY + bounce;
+
+        const SDL_Color shirt{52, 84, 148, 255};
+        const SDL_Color shirtShade{40, 62, 112, 255};
+        const SDL_Color pants{40, 52, 74, 255};
+        const SDL_Color shoe{28, 22, 22, 255};
+        const SDL_Color skin{238, 190, 150, 255};
+        const SDL_Color skinShade{206, 156, 122, 255};
+        const SDL_Color hair{62, 40, 30, 255};
+
+        // Ноги вытянуты влево, носки упираются в пол.
+        box(bx + 4, by + 2 - tilt, 20, 6, pants);
+        box(bx + 4, by + 9 - tilt, 20, 6, pants);
+        box(bx, by + 3 - tilt, 6, 5, shoe);
+        box(bx, by + 10 - tilt, 6, 5, shoe);
+
+        // Туловище плашмя: синяя куртка, тёмный бок и красный шарф у шеи.
+        box(bx + 22, by, 40, 15, shirt);
+        box(bx + 22, by + 11, 40, 4, shirtShade);
+        box(bx + 52, by, 10, 5, SDL_Color{190, 58, 62, 255});
+        box(bx + 56, by + 4, 6, 3, SDL_Color{160, 44, 50, 255});
+
+        // Руки раскинуты: одна выше туловища, другая упирается в пол.
+        box(bx + 44, by - 6, 14, 5, shirt);
+        box(bx + 56, by - 7, 6, 6, skin);
+        box(bx + 40, by + 14, 16, 5, shirt);
+        box(bx + 52, by + 14, 6, 5, skinShade);
+
+        // Голова справа, лицом вниз: сверху волосы, снизу видна щека.
+        const int headX = bx + 60;
+        const int headY = by - 4 + tilt / 2;
+        box(headX, headY, 18, 13, hair);
+        box(headX + 2, headY + 10, 14, 4, skin);
+        box(headX + 14, headY + 11, 4, 3, skinShade);
+        box(headX, headY, 4, 8, hair);
+
+        // Кровь на затылке и под головой.
+        if (hit > 0.0f) {
+            box(headX + 4, headY + 12, 12, 4, SDL_Color{128, 22, 32, 230});
+            box(headX + 10, headY + 15, 5, 4, SDL_Color{110, 16, 26, 220});
         }
     } else if (suitcase) {
         // С потолка падает забытый чемодан и накрывает Коляна вместо головы.

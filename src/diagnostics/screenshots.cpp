@@ -832,6 +832,13 @@ void Game::makeScenarios()
     screenshot("shot_death_suitcase.bmp");
     SDL_RenderPresent(ren);
 
+    // 8f — падение: Колян плашмя и красное пятно под ним
+    deathCause = DEATH_FALL;
+    deathTimer = 1.90f;
+    render();
+    screenshot("shot_death_fall.bmp");
+    SDL_RenderPresent(ren);
+
     // 9 — экран поражения
     resetWorld(0);
     state = ST_PLAY;
