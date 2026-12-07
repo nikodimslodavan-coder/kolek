@@ -12,8 +12,31 @@ void Game::drawHUD()
     const bool sawmillLevel = (levelIndex == 4);
     const bool stationLevel = (levelIndex == 5);
     const bool mansionLevel = (levelIndex == 6);
+    const bool dmMode = (netGame && mpMode == 1);
 
-    if (bossLevel) {
+    if (dmMode) {
+        // Слева — здоровье, в центре — фраги, справа — патроны и таблица.
+        SDL_Rect hpPanel{4, 4, 112, 17};
+        SDL_SetRenderDrawColor(ren, 10, 8, 12, 155);
+        SDL_RenderFillRect(ren, &hpPanel);
+        float hk = clampf(static_cast<float>(dmHp) / DM_HP, 0.0f, 1.0f);
+        SDL_SetRenderDrawColor(ren, static_cast<Uint8>(150 + 70 * (1 - hk)),
+                               static_cast<Uint8>(46 + 80 * hk), 56, 210);
+        SDL_RenderDrawRect(ren, &hpPanel);
+        pixfont::drawText(ren, 9, 9, "HP", 1,
+                          SDL_Color{240, 210, 190, 255}, false);
+        SDL_Rect barBg{28, 8, 54, 6};
+        SDL_SetRenderDrawColor(ren, 40, 18, 22, 235);
+        SDL_RenderFillRect(ren, &barBg);
+        SDL_SetRenderDrawColor(ren, static_cast<Uint8>(60 + 160 * hk),
+                               static_cast<Uint8>(30 + 120 * hk), 62, 255);
+        SDL_Rect bar{28, 8, static_cast<int>(54 * hk), 6};
+        SDL_RenderFillRect(ren, &bar);
+        SDL_SetRenderDrawColor(ren, 120, 84, 84, 180);
+        SDL_RenderDrawRect(ren, &barBg);
+        pixfont::drawText(ren, 87, 9, std::to_string(std::max(0, dmHp)), 1,
+                          SDL_Color{255, 226, 206, 255}, false);
+    } else if (bossLevel) {
         // На парковке вместо кубков — полоса здоровья босса.
         int bossHp = 0, bossMax = BOSS_HP;
         bool hasBoss = false, bossLexa = false;
@@ -130,25 +153,35 @@ void Game::drawHUD()
                           SDL_Color{255, 234, 172, 255}, false);
     }
 
-    // Сердца вверху по центру, без рамки. Бонусные жизни расширяют ряд
-    // влево, но не дальше восьми сердец, чтобы HUD не расползался.
-    int heartShown = std::min(8, std::max(START_LIVES, lives));
-    int heartCenterX = VIEW_W / 2 - 4;
-    for (int i = 0; i < heartShown; ++i) {
-        int cx = heartCenterX - (heartShown - 1) * 6 + i * 12;
-        int cy = 7;
-        SDL_Color hc = (i < lives) ? SDL_Color{232, 66, 72, 255}
-                                   : SDL_Color{74, 52, 56, 210};
-        fillCircle(cx - 2, cy, 2, hc);
-        fillCircle(cx + 2, cy, 2, hc);
-        fillTriangle(cx - 4, cy, cx + 4, cy, cx, cy + 4, hc);
-        if (i < lives) {
-            SDL_SetRenderDrawColor(ren, 255, 152, 152, 170);
-            SDL_Rect shine{cx - 2, cy - 2, 2, 1};
-            SDL_RenderFillRect(ren, &shine);
+    // Сердца вверху по центру, без рамки. В DEATHMATCH вместо них — фраги.
+    if (dmMode) {
+        std::string fragText = "ФРАГИ " + std::to_string(dmFrags) + "/" +
+                               std::to_string(DM_FRAG_LIMIT);
+        pixfont::drawTextCentered(ren, VIEW_W / 2, 7, fragText, 1,
+                                  dmFrags + 3 >= DM_FRAG_LIMIT
+                                      ? SDL_Color{255, 120, 90, 255}
+                                      : SDL_Color{255, 222, 150, 245});
+    } else {
+        int heartShown = std::min(8, std::max(START_LIVES, lives));
+        int heartCenterX = VIEW_W / 2 - 4;
+        for (int i = 0; i < heartShown; ++i) {
+            int cx = heartCenterX - (heartShown - 1) * 6 + i * 12;
+            int cy = 7;
+            SDL_Color hc = (i < lives) ? SDL_Color{232, 66, 72, 255}
+                                       : SDL_Color{74, 52, 56, 210};
+            fillCircle(cx - 2, cy, 2, hc);
+            fillCircle(cx + 2, cy, 2, hc);
+            fillTriangle(cx - 4, cy, cx + 4, cy, cx, cy + 4, hc);
+            if (i < lives) {
+                SDL_SetRenderDrawColor(ren, 255, 152, 152, 170);
+                SDL_Rect shine{cx - 2, cy - 2, 2, 1};
+                SDL_RenderFillRect(ren, &shine);
+            }
         }
     }
-    std::string floorText = roofLevel
+    std::string floorText = dmMode
+        ? "ПАРКОВКА - DEATHMATCH"
+        : roofLevel
         ? "КРЫША ОСОБНЯКА"
         : bossLevel
         ? "ПАРКОВКА"
@@ -160,7 +193,7 @@ void Game::drawHUD()
                           ? "ОСОБНЯК"
                           : "ЭТАЖ " + std::to_string(levelIndex + 1) + "/" +
                                 std::to_string(LEVEL_COUNT);
-    pixfont::drawTextCentered(ren, VIEW_W / 2, 13, floorText, 1,
+    pixfont::drawTextCentered(ren, VIEW_W / 2, dmMode ? 17 : 13, floorText, 1,
                               SDL_Color{214, 204, 184, 220}, false);
 
     // Патроны: крошечная пиктограмма, число и гильзы.
@@ -224,6 +257,42 @@ void Game::drawHUD()
         SDL_RenderFillRect(ren, &bar);
     }
 
+    // Таблица фрагов DEATHMATCH: справа, под патронами.
+    if (dmMode) {
+        int rows = netPlayers.empty() ? 1 : static_cast<int>(netPlayers.size());
+        SDL_Rect sb{VIEW_W - 144, 25, 140, 12 + rows * 10};
+        SDL_SetRenderDrawColor(ren, 10, 8, 12, 190);
+        SDL_RenderFillRect(ren, &sb);
+        SDL_SetRenderDrawColor(ren, 168, 62, 62, 200);
+        SDL_RenderDrawRect(ren, &sb);
+        pixfont::drawText(ren, sb.x + 5, sb.y + 3, "DEATHMATCH", 1,
+                          SDL_Color{255, 200, 140, 255}, false);
+        int y = sb.y + 13;
+        auto scoreRow = [&](const std::string& name, int frags, bool local) {
+            if (local) {
+                SDL_SetRenderDrawColor(ren, 72, 34, 30, 200);
+                SDL_Rect hl{sb.x + 2, y - 1, sb.w - 4, 9};
+                SDL_RenderFillRect(ren, &hl);
+            }
+            pixfont::drawText(ren, sb.x + 5, y, pixfont::utf8Prefix(name, 9), 1,
+                              local ? SDL_Color{255, 232, 160, 255}
+                                    : SDL_Color{220, 208, 190, 240}, false);
+            std::string fr = std::to_string(frags);
+            int tw = pixfont::textWidth(fr, 1);
+            pixfont::drawText(ren, sb.x + sb.w - 6 - tw, y, fr, 1,
+                              frags >= DM_FRAG_LIMIT
+                                  ? SDL_Color{255, 118, 86, 255}
+                                  : SDL_Color{255, 196, 120, 245}, false);
+            y += 10;
+        };
+        if (netPlayers.empty()) {
+            scoreRow(playerName, dmFrags, true);
+        } else {
+            for (const NetPlayer& p : netPlayers)
+                scoreRow(p.name, p.frags, p.local);
+        }
+    }
+
     // Короткая подсказка в начале — тонкая полоска без рамки.
     if (introTimer < 14.0f) {
         float a = introTimer < 11.0f ? 1.0f : clampf((14.0f - introTimer) / 3.0f, 0.0f, 1.0f);
@@ -237,6 +306,17 @@ void Game::drawHUD()
         pixfont::drawText(ren, VIEW_W / 2 - tw / 2, VIEW_H - 11, hint, 1,
                           SDL_Color{220, 205, 180, static_cast<Uint8>(210 * a)},
                           false);
+    }
+
+    // Локальная смерть в DEATHMATCH: управление замирает до возрождения.
+    if (dmMode && dmHp <= 0) {
+        SDL_SetRenderDrawColor(ren, 46, 5, 10, 128);
+        SDL_RenderFillRect(ren, nullptr);
+        pixfont::drawTextCentered(ren, VIEW_W / 2, VIEW_H / 2 - 20,
+                                  "ВЫ УБИТЫ", 3, SDL_Color{255, 90, 78, 255});
+        pixfont::drawTextCentered(ren, VIEW_W / 2, VIEW_H / 2 + 6,
+                                  "ВОЗРОЖДЕНИЕ...", 1,
+                                  SDL_Color{255, 200, 170, 235}, false);
     }
 }
 
@@ -979,6 +1059,64 @@ void Game::drawLevelSelectScreen()
 
 void Game::drawWinScreen()
 {
+    if (mpMode == 1 && dmWinnerId != 0) {
+        // Итоги сетевого DEATHMATCH.
+        SDL_SetRenderDrawColor(ren, 8, 10, 26, 160);
+        SDL_RenderFillRect(ren, nullptr);
+        drawParticles();
+
+        SDL_SetRenderDrawColor(ren, 220, 184, 96, 160);
+        SDL_Rect l1{64, 52, VIEW_W - 128, 1};
+        SDL_Rect l2{64, 188, VIEW_W - 128, 1};
+        SDL_RenderFillRect(ren, &l1);
+        SDL_RenderFillRect(ren, &l2);
+
+        NetPlayer* winner = mpPlayerById(dmWinnerId);
+        std::string wname = winner ? winner->name : "ИГРОК";
+        pixfont::drawTextCentered(ren, VIEW_W / 2, 66, "DEATHMATCH", 3,
+                                  SDL_Color{255, 226, 140, 255});
+        pixfont::drawTextCentered(ren, VIEW_W / 2, 100,
+                                  "ПОБЕДИЛ " + wname, 2,
+                                  SDL_Color{255, 170, 120, 255});
+
+        int y = 122;
+        if (netPlayers.empty()) {
+            SDL_SetRenderDrawColor(ren, 60, 30, 28, 200);
+            SDL_Rect hl{140, y - 2, 200, 11};
+            SDL_RenderFillRect(ren, &hl);
+            pixfont::drawText(ren, 148, y, playerName, 1,
+                              SDL_Color{255, 232, 160, 255}, false);
+            std::string fr = std::to_string(dmFrags);
+            pixfont::drawText(ren, 316 - pixfont::textWidth(fr, 1), y, fr, 1,
+                              SDL_Color{255, 196, 120, 255}, false);
+        } else {
+            for (const NetPlayer& p : netPlayers) {
+                bool local = p.local;
+                if (local) {
+                    SDL_SetRenderDrawColor(ren, 60, 30, 28, 200);
+                    SDL_Rect hl{140, y - 2, 200, 11};
+                    SDL_RenderFillRect(ren, &hl);
+                }
+                pixfont::drawText(ren, 148, y, pixfont::utf8Prefix(p.name, 12), 1,
+                                  local ? SDL_Color{255, 232, 160, 255}
+                                        : SDL_Color{220, 208, 190, 240},
+                                  false);
+                std::string fr = std::to_string(p.frags);
+                pixfont::drawText(ren, 316 - pixfont::textWidth(fr, 1), y, fr,
+                                  1, SDL_Color{255, 196, 120, 245}, false);
+                y += 14;
+            }
+        }
+
+        if (std::fmod(titleBlink, 1.15f) < 0.78f) {
+            pixfont::drawTextCentered(ren, VIEW_W / 2, VIEW_H - 34,
+                                      touch.enabled ? "ЗАНОВО - В МЕНЮ"
+                                                    : "R - ВЕРНУТЬСЯ В МЕНЮ",
+                                      2, SDL_Color{255, 232, 170, 255});
+        }
+        return;
+    }
+
     SDL_SetRenderDrawColor(ren, 8, 10, 26, 150);
     SDL_RenderFillRect(ren, nullptr);
     drawParticles();

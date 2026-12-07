@@ -13,6 +13,7 @@ enum TouchButton {
     TB_AV0, TB_AV1, TB_AV2, TB_AV3, TB_AV4, TB_AV5,
     TB_HOST, TB_JOIN,
     TB_CHAT, TB_SEND, TB_START,
+    TB_MODE,
     TB_COUNT
 };
 
@@ -54,6 +55,8 @@ struct TouchControls {
         rect[TB_CHAT]  = SDL_Rect{ 14, 198, 300, 28 };
         rect[TB_SEND]  = SDL_Rect{320, 198,  56, 28 };
         rect[TB_START] = SDL_Rect{382, 198,  84, 28 };
+        // Режим матча: хост переключает кооператив/DEATHMATCH.
+        rect[TB_MODE]  = SDL_Rect{244,  22, 226, 14 };
     }
 
     bool visible(int b) const
@@ -81,6 +84,7 @@ struct TouchControls {
                 break;
             case ST_LOBBY:
                 add(TB_CHAT); add(TB_SEND); add(TB_START); add(TB_BACK);
+                add(TB_MODE);
                 break;
             case ST_SLIDE:
                 add(TB_SHOOT); add(TB_BACK);

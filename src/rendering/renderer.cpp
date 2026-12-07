@@ -89,6 +89,7 @@ void Game::render()
 
     // Другие игроки кооператива — до локального, чтобы Колян был сверху.
     for (const RemotePlayer& rp : netRemotes) {
+        if (netGame && mpMode == 1 && rp.hp <= 0) continue;
         if (rp.body.x + rp.body.w < camX - 40.0f ||
             rp.body.x > camX + VIEW_W + 40.0f) continue;
         if (rp.body.y + rp.body.h < camY - 40.0f ||
@@ -97,8 +98,21 @@ void Game::render()
         if (!rp.name.empty()) {
             int cx = sx(rp.body.x + rp.body.w * 0.5f);
             int ty = sy(rp.body.y) - 10;
+            if (netGame && mpMode == 1) ty -= (rp.id % 2) * 9;
             pixfont::drawTextCentered(ren, cx, ty, rp.name, 1,
                                       SDL_Color{170, 216, 255, 240});
+            if (netGame && mpMode == 1) {
+                float k = clampf(static_cast<float>(rp.hp) / DM_HP,
+                                 0.0f, 1.0f);
+                SDL_SetRenderDrawColor(ren, 30, 20, 22, 210);
+                SDL_Rect bg{cx - 9, ty + 8, 18, 2};
+                SDL_RenderFillRect(ren, &bg);
+                SDL_SetRenderDrawColor(ren, static_cast<Uint8>(200 - 150 * k),
+                                       static_cast<Uint8>(60 + 140 * k), 70,
+                                       255);
+                SDL_Rect bar{cx - 9, ty + 8, static_cast<int>(18 * k), 2};
+                SDL_RenderFillRect(ren, &bar);
+            }
         }
     }
 

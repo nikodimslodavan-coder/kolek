@@ -158,7 +158,7 @@ void Game::drawMultiplayerScreen()
                               1, SDL_Color{196, 176, 148, 255}, false);
     pixfont::drawTextCentered(ren, VIEW_W / 2, 252,
                               netSupported()
-                                  ? "СОЗДАТЬ ЛОББИ ИЛИ НАЙТИ УЖЕ СОЗДАННОЕ"
+                                  ? "ХОСТ ВЫБИРАЕТ КООП ИЛИ DEATHMATCH В ЛОББИ"
                                   : "СЕТЕВАЯ ИГРА ДОСТУПНА ТОЛЬКО НА ANDROID",
                               1, SDL_Color{136, 126, 116, 220}, false);
 }
@@ -201,6 +201,22 @@ void Game::drawLobbyScreen()
         pixfont::drawText(ren, std::max(96, VIEW_W - tw - 46), 12, netStatus, 1,
                           SDL_Color{150, 200, 150, 230}, false);
     }
+
+    // Режим матча: хост переключает стрелками или касанием.
+    const bool dmMode = (mpMode == 1);
+    const SDL_Rect& modeRect = touch.rect[TB_MODE];
+    panelBox(ren, modeRect.x, modeRect.y, modeRect.w, modeRect.h,
+             dmMode ? SDL_Color{58, 26, 30, 225}
+                    : SDL_Color{22, 30, 24, 215},
+             dmMode ? SDL_Color{214, 92, 82, 235}
+                    : SDL_Color{108, 170, 112, 225});
+    std::string modeLabel = dmMode ? "РЕЖИМ: DEATHMATCH"
+                                   : "РЕЖИМ: КООПЕРАТИВ";
+    if (netMode == NET_HOST) modeLabel += "   < >";
+    pixfont::drawTextCentered(ren, modeRect.x + modeRect.w / 2,
+                              modeRect.y + 4, modeLabel, 1,
+                              dmMode ? SDL_Color{255, 176, 156, 255}
+                                     : SDL_Color{186, 240, 190, 255}, false);
 
     panelBox(ren, 10, 38, 226, 150, SDL_Color{16, 12, 18, 175},
              SDL_Color{104, 88, 64, 190});
@@ -278,9 +294,11 @@ void Game::drawLobbyScreen()
     lobbyButton(TB_SEND, "ОТПРАВИТЬ");
     if (netMode == NET_HOST) {
         lobbyButton(TB_START, "НАЧАТЬ");
-        pixfont::drawTextCentered(ren, VIEW_W / 2, 242,
-                                  "ВЫ — ХОСТ. НАЧНИТЕ, КОГДА ВСЕ ГОТОВЫ",
-                                  1, SDL_Color{170, 196, 150, 230}, false);
+        pixfont::drawTextCentered(
+            ren, VIEW_W / 2, 242,
+            dmMode ? "DEATHMATCH: ПЕРВЫЙ ДО 10 ФРАГОВ"
+                   : "ВЫ — ХОСТ. НАЧНИТЕ, КОГДА ВСЕ ГОТОВЫ",
+            1, SDL_Color{170, 196, 150, 230}, false);
     } else {
         // У клиента кнопки старта нет — только ожидание.
         const SDL_Rect& r = touch.rect[TB_START];
@@ -289,9 +307,11 @@ void Game::drawLobbyScreen()
         pixfont::drawTextCentered(ren, r.x + r.w / 2, r.y + (r.h - 7) / 2,
                                   "ЖДЁМ", 1, SDL_Color{140, 132, 120, 230},
                                   false);
-        pixfont::drawTextCentered(ren, VIEW_W / 2, 242,
-                                  "ЖДЁМ, КОГДА ХОСТ НАЧНЁТ ИГРУ", 1,
-                                  SDL_Color{170, 196, 150, 230}, false);
+        pixfont::drawTextCentered(
+            ren, VIEW_W / 2, 242,
+            dmMode ? "ЖДЁМ СТАРТА DEATHMATCH"
+                   : "ЖДЁМ, КОГДА ХОСТ НАЧНЁТ ИГРУ",
+            1, SDL_Color{170, 196, 150, 230}, false);
     }
 
     if (textEdit == 2) {

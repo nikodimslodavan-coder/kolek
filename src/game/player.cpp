@@ -211,6 +211,10 @@ void Game::fireShot(const Input& in)
     // рассылает свой выстрел — клиенты рисуют трассеры, но урон не считают.
     if (netMode != NET_OFF && netGame) mpSendFire(ox, oy, baseAng, player.facing);
 
+    // В DEATHMATCH хост сам считает попадания по чужим телам.
+    if (netMode == NET_HOST && netGame && mpMode == 1)
+        mpDmHostFire(netLocalId, ox, oy, baseAng, player.facing);
+
     for (int i = 0; i < PELLET_COUNT; ++i) {
         // Веер: средняя дробина летит прямо, крайние — в стороны.
         float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;

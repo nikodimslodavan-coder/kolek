@@ -131,6 +131,7 @@ void Game::mpBeginHost()
     netLocalId = 1;
     netHostId = 1;
     netGame = false;
+    mpMode = 0;
     netConnecting = false;
     netHostEndpoint.clear();
     netPlayers.clear();
@@ -187,6 +188,7 @@ void Game::mpLeaveLobby(bool toTitle)
     netLocalId = 0;
     netHostId = 0;
     netGame = false;
+    mpMode = 0;
     netConnecting = false;
     netPendingAction = 0;
     netHostEndpoint.clear();
@@ -211,6 +213,7 @@ void Game::mpCancelToMenu()
     netLocalId = 0;
     netHostId = 0;
     netGame = false;
+    mpMode = 0;
     netConnecting = false;
     netPendingAction = 0;
     netHostEndpoint.clear();
@@ -237,10 +240,10 @@ void Game::mpBroadcastLobby()
         list += ",";
         list += p.host ? "1" : "0";
     }
-    netBroadcast("LOBBY|" + list);
+    netBroadcast("LOBBY|" + list + "|" + std::to_string(mpMode));
 }
 
-void Game::mpApplyLobby(const std::string& field)
+void Game::mpApplyLobby(const std::string& field, int mode)
 {
     std::vector<NetPlayer> players;
     for (const std::string& item : split(field, ';')) {
@@ -253,10 +256,17 @@ void Game::mpApplyLobby(const std::string& field)
         p.avatar = toInt(parts[2]) % AVATAR_COUNT;
         p.host = toInt(parts[3]) != 0;
         p.local = (p.id == netLocalId);
+        // Фраги и здоровье не теряются, если лобби обновится во время матча.
+        if (NetPlayer* old = mpPlayerById(p.id)) {
+            p.frags = old->frags;
+            p.hp = old->hp;
+            p.respawnTimer = old->respawnTimer;
+        }
         if (p.host) netHostId = p.id;
         players.push_back(p);
     }
     netPlayers.swap(players);
+    if (mode >= 0) mpMode = (mode != 0) ? 1 : 0;
     mpRefreshRemotes();
 }
 
@@ -316,12 +326,33 @@ void Game::mpSpawnRemotes()
     }
 }
 
-void Game::mpStartCoop(uint32_t seed, int level)
+float Game::mpDmSpawnX(int id) const
 {
+    int slot = 0;
+    for (const NetPlayer& p : netPlayers) {
+        if (p.id == id) break;
+        ++slot;
+    }
+    return lvl.spawnPX + (slot % NET_MAX_PLAYERS) * 20.0f;
+}
+
+void Game::mpToggleMode()
+{
+    if (netMode != NET_HOST || netGame) return;
+    mpMode = (mpMode == 0) ? 1 : 0;
+    mpBroadcastLobby();
+    mpAddChat(systemSender(), mpMode == 1 ? "РЕЖИМ: DEATHMATCH"
+                                          : "РЕЖИМ: КООПЕРАТИВ");
+}
+
+void Game::mpStartCoop(uint32_t seed, int level, int mode)
+{
+    mpMode = (mode != 0) ? 1 : 0;
     netSeed = seed;
     rngState = seed;
     netWorldTimer = 0;
     netSendTimer = 0;
+    dmScoreTimer = 0;
     levelIndex = std::max(0, std::min(level, LEVEL_COUNT - 1));
     kills = 0;
     score = 0;
@@ -329,22 +360,343 @@ void Game::mpStartCoop(uint32_t seed, int level)
     nextLifeScore = LIFE_BONUS_SCORE;
     deathTimer = 0;
     resetWorld(levelIndex);
+
+    if (mpMode == 1) {
+        // Арена DEATHMATCH: только геометрия уровня, без монстров,
+        // наград, чемоданов и двери.
+        monsters.clear();
+        cups.clear();
+        jewelry.clear();
+        suitcases.clear();
+        bullets.clear();
+        grenades.clear();
+        bossDefeated = false;
+        dmHp = DM_HP;
+        dmFrags = 0;
+        dmRespawn = 0;
+        dmWinnerId = 0;
+        for (NetPlayer& p : netPlayers) {
+            p.frags = 0;
+            p.hp = DM_HP;
+            p.respawnTimer = 0;
+        }
+    }
+
     mpSpawnRemotes();
+
+    if (mpMode == 1) {
+        // Разводим игроков по свободному пятачку у левого края парковки.
+        for (const NetPlayer& p : netPlayers) {
+            float x = mpDmSpawnX(p.id);
+            if (p.local) {
+                player.x = x;
+                player.y = lvl.spawnPY;
+                player.vx = player.vy = 0;
+            } else {
+                for (RemotePlayer& rp : netRemotes) {
+                    if (rp.id != p.id) continue;
+                    rp.body.x = rp.targetX = x;
+                    rp.body.y = rp.targetY = lvl.spawnPY;
+                    rp.body.vx = rp.body.vy = 0;
+                    rp.hp = DM_HP;
+                    rp.frags = 0;
+                    break;
+                }
+            }
+        }
+        mpDmBroadcastScore();
+    }
+
     state = ST_PLAY;
     jumpEdge = false;
     prevSpacePressed = false;
-    mpAddChat(systemSender(), "ИГРА НАЧАЛАСЬ");
+    mpAddChat(systemSender(), mpMode == 1 ? "DEATHMATCH НАЧАЛСЯ"
+                                          : "ИГРА НАЧАЛАСЬ");
 }
 
 void Game::mpStartGame()
 {
     if (netMode != NET_HOST || netGame) return;
+    if (mpMode == 1 && netPlayers.size() < 2) {
+        mpAddChat(systemSender(), "ДЛЯ DEATHMATCH НУЖЕН ВТОРОЙ ИГРОК");
+        netStatus = "ПРИГЛАСИТЕ СОПЕРНИКА";
+        return;
+    }
     uint32_t seed = SDL_GetTicks() ^ (rngState * 2246822519u);
     netGame = true;
     netStatus.clear();
     netStopAdvertising();
-    netBroadcast("START|0|" + std::to_string(seed));
-    mpStartCoop(seed, 0);
+    // DEATHMATCH проходит на ночной парковке: ровная арена без пропастей.
+    int level = (mpMode == 1) ? 3 : 0;
+    netBroadcast("START|" + std::to_string(level) + "|" +
+                 std::to_string(seed) + "|" + std::to_string(mpMode));
+    mpStartCoop(seed, level, mpMode);
+}
+
+void Game::mpDmDrawTracers(float ox, float oy, float ang)
+{
+    for (int i = 0; i < PELLET_COUNT; ++i) {
+        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+        float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+        float dx = std::cos(a);
+        float dy = std::sin(a);
+        float ex = ox + dx * SHOT_RANGE;
+        float ey = oy + dy * SHOT_RANGE;
+        for (float t = 0.0f; t <= SHOT_RANGE; t += 2.5f) {
+            float px = ox + dx * t;
+            float py = oy + dy * t;
+            if (lvl.solidRect(px - 1.0f, py - 1.0f, 2.0f, 2.0f)) {
+                ex = px;
+                ey = py;
+                break;
+            }
+        }
+        Tracer tr;
+        tr.x0 = ox;
+        tr.y0 = oy;
+        tr.x1 = ex;
+        tr.y1 = ey;
+        tr.life = tr.maxLife = 0.2f;
+        tr.color = SDL_Color{255, 226, 150, 255};
+        tracers.push_back(tr);
+    }
+}
+
+void Game::mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
+                        float hx, float hy)
+{
+    (void)shooterId;
+    if (mpMode != 1) return;
+    if (NetPlayer* p = mpPlayerById(targetId)) {
+        p->hp = std::max(0, hp);
+        if (dead) p->respawnTimer = DM_RESPAWN_TIME;
+    }
+    if (targetId == netLocalId) {
+        dmHp = std::max(0, hp);
+        if (dead) {
+            dmRespawn = DM_RESPAWN_TIME;
+            player.vx = player.vy = 0;
+            shake = std::max(shake, 0.8f);
+        }
+        hurtFlash = std::max(hurtFlash, 0.9f);
+        shake = std::max(shake, 0.35f);
+    } else {
+        for (RemotePlayer& rp : netRemotes) {
+            if (rp.id != targetId) continue;
+            rp.hp = std::max(0, hp);
+            if (dead) rp.body.vx = 0;
+            break;
+        }
+    }
+    spawnSparkle(hx, hy, 10, SDL_Color{196, 44, 52, 255});
+    for (int i = 0; i < 4; ++i) {
+        Particle par;
+        par.x = hx;
+        par.y = hy;
+        par.vx = rndf(rngState, -50.0f, 50.0f);
+        par.vy = rndf(rngState, -60.0f, -10.0f);
+        par.life = par.maxLife = rndf(rngState, 0.25f, 0.5f);
+        par.size = 2;
+        par.grav = 300;
+        par.color = SDL_Color{170, 26, 34, 255};
+        parts.push_back(par);
+    }
+}
+
+void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing)
+{
+    (void)facing;
+    if (netMode != NET_HOST || !netGame || mpMode != 1 || state != ST_PLAY)
+        return;
+
+    struct Target {
+        int id;
+        float x, y, w, h;
+    };
+    std::vector<Target> targets;
+    for (const NetPlayer& p : netPlayers) {
+        if (p.id == shooterId || p.hp <= 0) continue;
+        if (p.id == netLocalId) {
+            targets.push_back(Target{p.id, player.x, player.y,
+                                     player.w, player.h});
+        } else {
+            for (const RemotePlayer& rp : netRemotes) {
+                if (rp.id != p.id) continue;
+                targets.push_back(Target{rp.id, rp.body.x, rp.body.y,
+                                         rp.body.w, rp.body.h});
+                break;
+            }
+        }
+    }
+
+    std::vector<int> dmg(targets.size(), 0);
+    std::vector<float> hitX(targets.size(), 0.0f);
+    std::vector<float> hitY(targets.size(), 0.0f);
+    for (int i = 0; i < PELLET_COUNT; ++i) {
+        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+        float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+        float dx = std::cos(a);
+        float dy = std::sin(a);
+        for (float t = 0.0f; t <= SHOT_RANGE; t += 2.5f) {
+            float px = ox + dx * t;
+            float py = oy + dy * t;
+            if (lvl.solidRect(px - 1.0f, py - 1.0f, 2.0f, 2.0f)) break;
+            int hit = -1;
+            for (int j = 0; j < static_cast<int>(targets.size()); ++j) {
+                const Target& tg = targets[j];
+                if (px >= tg.x && px <= tg.x + tg.w &&
+                    py >= tg.y && py <= tg.y + tg.h) {
+                    hit = j;
+                    break;
+                }
+            }
+            if (hit >= 0) {
+                dmg[hit] += DM_PELLET_DMG;
+                hitX[hit] = px;
+                hitY[hit] = py;
+                break;
+            }
+        }
+    }
+
+    bool scored = false;
+    bool matchOver = false;
+    for (int j = 0; j < static_cast<int>(targets.size()); ++j) {
+        if (dmg[j] <= 0) continue;
+        NetPlayer* victim = mpPlayerById(targets[j].id);
+        if (!victim) continue;
+        victim->hp -= dmg[j];
+        bool dead = victim->hp <= 0;
+        if (dead) {
+            victim->hp = 0;
+            victim->respawnTimer = DM_RESPAWN_TIME;
+            if (NetPlayer* killer = mpPlayerById(shooterId)) {
+                ++killer->frags;
+                if (killer->id == netLocalId) dmFrags = killer->frags;
+                if (killer->frags >= DM_FRAG_LIMIT) {
+                    dmWinnerId = killer->id;
+                    matchOver = true;
+                }
+            }
+            scored = true;
+        }
+        std::string msg = "DMHIT|" + std::to_string(victim->id) + "|" +
+                          std::to_string(shooterId) + "|" +
+                          std::to_string(victim->hp) + "|" +
+                          (dead ? "1" : "0") + "|" +
+                          fixed1(hitX[j]) + "|" + fixed1(hitY[j]);
+        netBroadcast(msg);
+        mpDmApplyHit(victim->id, shooterId, victim->hp, dead,
+                     hitX[j], hitY[j]);
+    }
+
+    // Хост рисует свои трассеры в fireShot(); чужие выстрелы нужно
+    // показать здесь.
+    if (shooterId != netLocalId) mpDmDrawTracers(ox, oy, ang);
+    if (scored) mpDmBroadcastScore();
+
+    if (matchOver) {
+        netBroadcast("DMWIN|" + std::to_string(dmWinnerId));
+        state = ST_WIN;
+        winDelay = 0;
+        spawnConfetti();
+    }
+}
+
+void Game::mpDmBroadcastScore()
+{
+    if (netMode != NET_HOST || mpMode != 1) return;
+    std::string list;
+    for (const NetPlayer& p : netPlayers) {
+        if (!list.empty()) list += ";";
+        list += std::to_string(p.id) + "," + std::to_string(p.frags) + "," +
+                std::to_string(p.hp);
+    }
+    if (list.empty()) list = "-";
+    netBroadcast("DMSCORE|" + list);
+}
+
+void Game::mpDmApplyScore(const std::string& list)
+{
+    if (list.empty() || list == "-") return;
+    for (const std::string& item : split(list, ';')) {
+        std::vector<std::string> p = split(item, ',');
+        if (p.size() < 3) continue;
+        int id = toInt(p[0]);
+        if (NetPlayer* np = mpPlayerById(id)) {
+            np->frags = toInt(p[1]);
+            np->hp = toInt(p[2]);
+        }
+        if (id == netLocalId) {
+            dmFrags = toInt(p[1]);
+            dmHp = toInt(p[2]);
+        }
+        for (RemotePlayer& rp : netRemotes) {
+            if (rp.id != id) continue;
+            rp.frags = toInt(p[1]);
+            rp.hp = toInt(p[2]);
+            break;
+        }
+    }
+}
+
+void Game::mpDmRespawn(int id, float x, float y, int hp)
+{
+    if (NetPlayer* p = mpPlayerById(id)) {
+        p->hp = hp;
+        p->respawnTimer = 0;
+    }
+    if (id == netLocalId) {
+        dmHp = hp;
+        dmRespawn = 0;
+        player.x = x;
+        player.y = y;
+        player.vx = player.vy = 0;
+        player.grounded = true;
+        player.facing = (x < lvl.w * TILE * 0.5f) ? 1 : -1;
+        snapCamera();
+    } else {
+        for (RemotePlayer& rp : netRemotes) {
+            if (rp.id != id) continue;
+            rp.hp = hp;
+            rp.body.x = rp.targetX = x;
+            rp.body.y = rp.targetY = y;
+            rp.body.vx = rp.body.vy = 0;
+            break;
+        }
+    }
+    spawnSparkle(x + 5.0f, y + 8.0f, 16, SDL_Color{255, 220, 130, 255});
+}
+
+void Game::updateDeathmatch(float dt, const Input& in)
+{
+    if (netMode == NET_HOST) {
+        for (NetPlayer& p : netPlayers) {
+            if (p.hp > 0 || p.respawnTimer <= 0) continue;
+            p.respawnTimer -= dt;
+            if (p.respawnTimer > 0) continue;
+            p.respawnTimer = 0;
+            float x = mpDmSpawnX(p.id);
+            float y = lvl.spawnPY;
+            netBroadcast("DMRESPAWN|" + std::to_string(p.id) + "|" +
+                         fixed1(x) + "|" + fixed1(y) + "|" +
+                         std::to_string(DM_HP));
+            mpDmRespawn(p.id, x, y, DM_HP);
+        }
+        dmScoreTimer -= dt;
+        if (dmScoreTimer <= 0.0f) {
+            dmScoreTimer = 0.5f;
+            mpDmBroadcastScore();
+        }
+    } else {
+        dmRespawn = std::max(0.0f, dmRespawn - dt);
+    }
+
+    if (dmHp > 0) {
+        updatePlayer(dt, in);
+        updateWeapon(dt, in);
+    }
+    updateCamera(dt);
 }
 
 void Game::mpSendChat()
@@ -413,8 +765,19 @@ void Game::mpSendFire(float ox, float oy, float aimAng, int facing)
                       fixed1(ox) + "|" + fixed1(oy) + "|" +
                       std::to_string(static_cast<int>(std::lround(aimAng * 1000.0f))) +
                       "|" + std::to_string(facing >= 0 ? 1 : -1);
-    if (netMode == NET_HOST) netBroadcast(msg);
-    else netSendHost(msg);
+    if (netMode == NET_HOST) {
+        if (mpMode == 1) {
+            netBroadcast("DMFIRE|" + std::to_string(netLocalId) + "|" +
+                         std::to_string(levelIndex) + "|" + fixed1(ox) + "|" +
+                         fixed1(oy) + "|" +
+                         std::to_string(static_cast<int>(std::lround(aimAng * 1000.0f))) +
+                         "|" + std::to_string(facing >= 0 ? 1 : -1));
+        } else {
+            netBroadcast(msg);
+        }
+    } else {
+        netSendHost(msg);
+    }
 }
 
 void Game::mpApplyRemoteFire(int id, float ox, float oy, float aimAng, int facing)
@@ -781,6 +1144,15 @@ void Game::mpPlayerDisconnected(const std::string& endpoint)
     if (netMode == NET_HOST) {
         mpBroadcastLobby();
         if (netGame) netBroadcast("LEFT|" + std::to_string(id));
+        // В DEATHMATCH уход последнего соперника завершает матч.
+        if (netGame && mpMode == 1 && netPlayers.size() == 1 &&
+            dmWinnerId == 0) {
+            dmWinnerId = netPlayers[0].id;
+            netBroadcast("DMWIN|" + std::to_string(dmWinnerId));
+            state = ST_WIN;
+            winDelay = 0;
+            spawnConfetti();
+        }
     }
 }
 
@@ -1082,7 +1454,7 @@ void Game::handleNetEvent(const NetEvent& ev)
 
     if (kind == "LOBBY" && netMode == NET_CLIENT) {
         if (f.size() < 2) return;
-        mpApplyLobby(f[1]);
+        mpApplyLobby(f[1], f.size() > 2 ? toInt(f[2]) : 0);
         if (!netGame) {
             state = ST_LOBBY;
             netStatus = "ВЫ В ЛОББИ";
@@ -1113,8 +1485,9 @@ void Game::handleNetEvent(const NetEvent& ev)
         if (f.size() < 3 || netGame) return;
         int level = toInt(f[1]);
         uint32_t seed = toU32(f[2]);
+        int mode = f.size() > 3 ? toInt(f[3]) : 0;
         netGame = true;
-        mpStartCoop(seed, level);
+        mpStartCoop(seed, level, mode);
         return;
     }
 
@@ -1213,7 +1586,18 @@ void Game::handleNetEvent(const NetEvent& ev)
             if (!netGame) return;
             NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
             if (!p) return;
-            mpApplyRemoteFire(p->id, ox, oy, ang, facing);
+            if (mpMode == 1) {
+                // Пересылаем выстрел остальным и считаем попадания по игрокам.
+                std::string relay = "DMFIRE|" + std::to_string(p->id);
+                for (size_t i = 1; i < f.size(); ++i) {
+                    relay += "|";
+                    relay += f[i];
+                }
+                netBroadcast(relay);
+                mpDmHostFire(p->id, ox, oy, ang, facing);
+            } else {
+                mpApplyRemoteFire(p->id, ox, oy, ang, facing);
+            }
         } else {
             // Выстрел хоста: только визуальные трассеры, урон считает хост.
             for (int i = 0; i < PELLET_COUNT; ++i) {
@@ -1229,6 +1613,57 @@ void Game::handleNetEvent(const NetEvent& ev)
                 tracers.push_back(tr);
             }
         }
+        return;
+    }
+
+    if (kind == "DMFIRE" && netMode == NET_CLIENT) {
+        // Чужой выстрел в DEATHMATCH: свой уже нарисован локально.
+        if (f.size() < 7) return;
+        int id = toInt(f[1]);
+        if (id == netLocalId) return;
+        if (toInt(f[2], -1) != levelIndex) return;
+        float ox = toInt(f[3]) / 10.0f;
+        float oy = toInt(f[4]) / 10.0f;
+        float ang = toInt(f[5]) / 1000.0f;
+        mpDmDrawTracers(ox, oy, ang);
+        for (RemotePlayer& rp : netRemotes) {
+            if (rp.id == id) {
+                rp.muzzle = 0.10f;
+                break;
+            }
+        }
+        return;
+    }
+
+    if (kind == "DMHIT") {
+        if (f.size() < 7 || mpMode != 1) return;
+        mpDmApplyHit(toInt(f[1]), toInt(f[2]), toInt(f[3]),
+                     toInt(f[4]) != 0, toInt(f[5]) / 10.0f,
+                     toInt(f[6]) / 10.0f);
+        if (netMode == NET_HOST) netBroadcast(ev.data);
+        return;
+    }
+
+    if (kind == "DMSCORE" && netMode == NET_CLIENT) {
+        if (f.size() < 2) return;
+        mpDmApplyScore(f[1]);
+        return;
+    }
+
+    if (kind == "DMRESPAWN") {
+        if (f.size() < 5) return;
+        mpDmRespawn(toInt(f[1]), toInt(f[2]) / 10.0f, toInt(f[3]) / 10.0f,
+                    toInt(f[4], DM_HP));
+        if (netMode == NET_HOST) netBroadcast(ev.data);
+        return;
+    }
+
+    if (kind == "DMWIN" && netMode == NET_CLIENT) {
+        if (f.size() < 2) return;
+        dmWinnerId = toInt(f[1]);
+        state = ST_WIN;
+        winDelay = 0;
+        spawnConfetti();
         return;
     }
 

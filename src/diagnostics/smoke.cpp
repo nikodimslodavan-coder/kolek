@@ -2341,15 +2341,139 @@ void Game::runSmoke()
     handleNetEvent(door);
     bool netDoorOk = (state == ST_SLIDE && slideNextLevel == 1);
 
+    // DEATHMATCH: режим приходит из лобби, старт собирает арену без монстров,
+    // хост считает попадания по игрокам, а смерть даёт фраг и возрождение.
+    netMode = NET_CLIENT;
+    netLocalId = 2;
+    netHostId = 1;
+    netGame = false;
+    netPlayers.clear();
+    netRemotes.clear();
+    {
+        NetPlayer host;
+        host.id = 1; host.name = "ХОСТ"; host.avatar = 0;
+        host.host = true; host.local = false;
+        netPlayers.push_back(host);
+        NetPlayer guest;
+        guest.id = 2; guest.name = "ЛЁХА"; guest.avatar = 3;
+        guest.host = false; guest.local = true;
+        netPlayers.push_back(guest);
+    }
+    state = ST_MULTIPLAYER;
+    NetEvent dmLobby;
+    dmLobby.type = NET_EV_PAYLOAD;
+    dmLobby.data = "LOBBY|1,ХОСТ,0,1;2,ЛЁХА,3,0|1";
+    handleNetEvent(dmLobby);
+    bool dmLobbyOk = (mpMode == 1 && state == ST_LOBBY);
+
+    resetWorld(0);
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    netGame = false;
+    netPlayers.clear();
+    netRemotes.clear();
+    {
+        NetPlayer host;
+        host.id = 1; host.name = "ХОСТ"; host.avatar = 0;
+        host.host = true; host.local = true;
+        netPlayers.push_back(host);
+        NetPlayer guest;
+        guest.id = 2; guest.name = "ЛЁХА"; guest.avatar = 3;
+        guest.host = false; guest.local = false;
+        netPlayers.push_back(guest);
+    }
+    mpStartCoop(24680, 3, 1);
+    netGame = true;
+    bool dmStartOk = (mpMode == 1 && state == ST_PLAY && levelIndex == 3 &&
+                      monsters.empty() && cups.empty() && dmHp == DM_HP &&
+                      netPlayers.size() == 2 && netRemotes.size() == 1);
+
+    if (!netRemotes.empty()) {
+        netRemotes[0].body.x = player.x + 28.0f;
+        netRemotes[0].body.y = player.y;
+        netRemotes[0].targetX = netRemotes[0].body.x;
+        netRemotes[0].targetY = netRemotes[0].body.y;
+        netRemotes[0].hp = DM_HP;
+    }
+    float dmOx = player.x + player.w + 1.0f;
+    float dmOy = player.y + 12.0f;
+    mpDmHostFire(1, dmOx, dmOy, 0.0f, 1);
+    bool dmHitOk = (netPlayers[1].hp < DM_HP && !netRemotes.empty() &&
+                    netRemotes[0].hp < DM_HP);
+
+    netPlayers[1].hp = 5;
+    if (!netRemotes.empty()) netRemotes[0].hp = 5;
+    int fragsBefore = netPlayers[0].frags;
+    mpDmHostFire(1, dmOx, dmOy, 0.0f, 1);
+    bool dmKillOk = (netPlayers[1].hp == 0 &&
+                     netPlayers[0].frags == fragsBefore + 1 &&
+                     netPlayers[1].respawnTimer > 0.0f);
+
+    updateDeathmatch(DM_RESPAWN_TIME + 0.1f, Input{});
+    bool dmRespawnOk = (netPlayers[1].hp == DM_HP &&
+                        (netRemotes.empty() || netRemotes[0].hp == DM_HP));
+
+    netMode = NET_CLIENT;
+    netLocalId = 2;
+    netHostId = 1;
+    netGame = true;
+    mpMode = 1;
+    dmHp = DM_HP;
+    dmFrags = 0;
+    state = ST_PLAY;
+    NetEvent dmHitEv;
+    dmHitEv.type = NET_EV_PAYLOAD;
+    dmHitEv.data = "DMHIT|2|1|40|0|100|120";
+    handleNetEvent(dmHitEv);
+    bool dmClientHitOk = (dmHp == 40);
+
+    tracers.clear();
+    NetEvent dmFireEv;
+    dmFireEv.type = NET_EV_PAYLOAD;
+    dmFireEv.data = "DMFIRE|1|3|100|120|0|1";
+    handleNetEvent(dmFireEv);
+    bool dmFireOk = (static_cast<int>(tracers.size()) == PELLET_COUNT);
+
+    NetEvent dmScoreEv;
+    dmScoreEv.type = NET_EV_PAYLOAD;
+    dmScoreEv.data = "DMSCORE|1,3,100;2,1,40";
+    handleNetEvent(dmScoreEv);
+    bool dmScoreOk = (dmFrags == 1 && dmHp == 40 && netPlayers.size() == 2 &&
+                      netPlayers[0].frags == 3);
+
+    NetEvent dmRespawnEv;
+    dmRespawnEv.type = NET_EV_PAYLOAD;
+    dmRespawnEv.data = "DMRESPAWN|2|710|2480|100";
+    handleNetEvent(dmRespawnEv);
+    bool dmClientRespawnOk = (dmHp == DM_HP && std::fabs(player.x - 71.0f) < 1.0f);
+
+    NetEvent dmWinEv;
+    dmWinEv.type = NET_EV_PAYLOAD;
+    dmWinEv.data = "DMWIN|1";
+    handleNetEvent(dmWinEv);
+    bool dmWinOk = (state == ST_WIN && dmWinnerId == 1);
+    mpMode = 0;
+    dmWinnerId = 0;
+
     netMode = NET_OFF;
     netPlayers.clear();
     netRemotes.clear();
     netChat.clear();
     netLocalId = netHostId = 0;
-    bool netOk = netHelloOk && netLobbyOk && netCupOk && netDoorOk;
+    bool netOk = netHelloOk && netLobbyOk && netCupOk && netDoorOk &&
+                 dmLobbyOk && dmStartOk && dmHitOk && dmKillOk &&
+                 dmRespawnOk && dmClientHitOk && dmFireOk && dmScoreOk &&
+                 dmClientRespawnOk && dmWinOk;
     SDL_Log("netproto: hello=%d lobby=%d cup=%d door=%d ok=%d",
             netHelloOk ? 1 : 0, netLobbyOk ? 1 : 0,
             netCupOk ? 1 : 0, netDoorOk ? 1 : 0, netOk ? 1 : 0);
+    SDL_Log("deathmatch: lobby=%d start=%d hit=%d kill=%d respawn=%d "
+            "chit=%d fire=%d score=%d crespawn=%d win=%d ok=%d",
+            dmLobbyOk ? 1 : 0, dmStartOk ? 1 : 0, dmHitOk ? 1 : 0,
+            dmKillOk ? 1 : 0, dmRespawnOk ? 1 : 0, dmClientHitOk ? 1 : 0,
+            dmFireOk ? 1 : 0, dmScoreOk ? 1 : 0, dmClientRespawnOk ? 1 : 0,
+            dmWinOk ? 1 : 0, netOk ? 1 : 0);
 
     // Снимок мира: хост упаковывает монстров, пули, гранаты, кубки и
     // украшения — клиент обязан применить всё это из одного пакета.

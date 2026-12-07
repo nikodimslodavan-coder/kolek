@@ -27,6 +27,10 @@ struct NetPlayer {
     bool host = false;
     bool local = false;
     std::string endpoint;
+    // DEATHMATCH: очки, здоровье и таймер возрождения.
+    int frags = 0;
+    int hp = DM_HP;
+    float respawnTimer = 0;
 };
 
 struct RemotePlayer {
@@ -36,6 +40,9 @@ struct RemotePlayer {
     Body body;
     float targetX = 0, targetY = 0;
     float muzzle = 0;
+    // DEATHMATCH: здоровье и фраги для подписей над головой.
+    int frags = 0;
+    int hp = DM_HP;
 };
 
 struct ChatLine {
@@ -147,6 +154,12 @@ struct Game {
     std::string chatInput;
     int mpFocus = 0;              // 0 — имя, 1 — создать лобби, 2 — найти
     int textEdit = 0;             // 0 — нет, 1 — имя, 2 — чат
+    int mpMode = 0;               // 0 — кооператив, 1 — DEATHMATCH
+    int dmHp = DM_HP;             // локальное здоровье в DEATHMATCH
+    int dmFrags = 0;              // локальные фраги
+    float dmRespawn = 0;          // косметический отсчёт до возрождения
+    int dmWinnerId = 0;           // 0 — матч идёт, иначе победитель
+    float dmScoreTimer = 0;       // хост: период рассылки таблицы фрагов
 
     SDL_Texture* glowTex = nullptr;
     SDL_Texture* vignetteTex = nullptr;
@@ -222,11 +235,21 @@ struct Game {
     void mpCancelToMenu();
     void mpLeaveLobby(bool toTitle = false);
     void mpStartGame();
-    void mpStartCoop(uint32_t seed, int level);
+    void mpStartCoop(uint32_t seed, int level, int mode = 0);
+    void mpToggleMode();
+    void updateDeathmatch(float dt, const Input& in);
+    void mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing);
+    void mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
+                      float hx, float hy);
+    void mpDmRespawn(int id, float x, float y, int hp);
+    void mpDmBroadcastScore();
+    void mpDmApplyScore(const std::string& list);
+    void mpDmDrawTracers(float ox, float oy, float ang);
+    float mpDmSpawnX(int id) const;
     void mpAddChat(const std::string& sender, const std::string& text);
     void mpSendChat();
     void mpBroadcastLobby();
-    void mpApplyLobby(const std::string& field);
+    void mpApplyLobby(const std::string& field, int mode = -1);
     void mpRefreshRemotes();
     void mpSpawnRemotes();
     void mpSendPosition();

@@ -198,6 +198,13 @@ void Game::update(float dt, const Input& in)
             return;
         }
 
+        // Хост выбирает режим матча прямо в лобби.
+        if (netMode == NET_HOST &&
+            (in.menuLeft || in.menuRight || touch.pressed[TB_MODE])) {
+            mpToggleMode();
+            return;
+        }
+
         if (in.back) {
             // Из лобби возвращаемся в сетевое меню, а не в главное:
             // так проще создать лобби заново или найти другое.
@@ -330,6 +337,14 @@ void Game::update(float dt, const Input& in)
         } else {
             startGame();
         }
+        return;
+    }
+
+    // Сетевой DEATHMATCH живёт по своим правилам: без монстров, кубков и
+    // двери, зато с фрагами, здоровьем и возрождением.
+    if (netGame && mpMode == 1) {
+        updateDeathmatch(dt, in);
+        introTimer += dt;
         return;
     }
 

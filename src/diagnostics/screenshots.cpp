@@ -106,6 +106,58 @@ void Game::makeScenarios()
     netChat.clear();
     netStatus.clear();
 
+    // 0e — сетевой DEATHMATCH: парковка, здоровье и таблица фрагов
+    resetWorld(0);
+    netMode = NET_HOST;
+    netLocalId = 1;
+    netHostId = 1;
+    netGame = true;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+    {
+        NetPlayer a;
+        a.id = 1; a.name = "КОЛЯН"; a.avatar = 0;
+        a.host = true; a.local = true;
+        netPlayers.push_back(a);
+        NetPlayer b;
+        b.id = 2; b.name = "ЛЁХА"; b.avatar = 1;
+        netPlayers.push_back(b);
+        NetPlayer c;
+        c.id = 3; c.name = "ТОЛЯН"; c.avatar = 2;
+        netPlayers.push_back(c);
+    }
+    mpStartCoop(1357, 3, 1);
+    dmHp = 70;
+    dmFrags = 4;
+    netPlayers[0].frags = 4;
+    netPlayers[0].hp = 70;
+    netPlayers[1].frags = 3;
+    netPlayers[1].hp = 100;
+    netPlayers[2].frags = 2;
+    netPlayers[2].hp = 40;
+    if (!netRemotes.empty()) {
+        netRemotes[0].frags = 3; netRemotes[0].hp = 100;
+    }
+    if (netRemotes.size() > 1) {
+        netRemotes[1].frags = 2; netRemotes[1].hp = 40;
+    }
+    introTimer = 20.0f;
+    snapCamera();
+    render();
+    screenshot("shot_deathmatch.bmp");
+    SDL_RenderPresent(ren);
+    netMode = NET_OFF;
+    netLocalId = netHostId = 0;
+    netGame = false;
+    mpMode = 0;
+    dmHp = DM_HP;
+    dmFrags = 0;
+    dmWinnerId = 0;
+    netPlayers.clear();
+    netRemotes.clear();
+    netChat.clear();
+
     // 1 — самое начало
     resetWorld(0);
     state = ST_PLAY;

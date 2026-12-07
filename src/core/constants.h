@@ -82,6 +82,12 @@ enum GameState {
 
 constexpr int AVATAR_COUNT = 6;
 constexpr int NET_MAX_PLAYERS = 4;
+
+// Сетевой DEATHMATCH: у каждого 100 HP, дробина снимает 10, бой до 10 фрагов.
+constexpr int   DM_HP          = 100;
+constexpr int   DM_PELLET_DMG  = 10;
+constexpr int   DM_FRAG_LIMIT  = 10;
+constexpr float DM_RESPAWN_TIME = 1.8f;
 enum DeathCause {
     DEATH_SPIDER = 0, DEATH_BAT = 1, DEATH_BULLET = 2, DEATH_DOBERMAN = 3,
     DEATH_FALL = 4, DEATH_BOSS = 5, DEATH_GRENADE = 6, DEATH_SUITCASE = 7
