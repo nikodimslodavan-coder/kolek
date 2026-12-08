@@ -17,7 +17,6 @@ int runApplication(int argc, char** argv)
     }
 #endif
 
-    bool screens = false;
     bool smoke = false;
 #ifdef KOLEK_ANDROID
     bool touchUi = true;
@@ -25,7 +24,6 @@ int runApplication(int argc, char** argv)
     bool touchUi = false;
 #endif
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--screens") == 0) screens = true;
         if (strcmp(argv[i], "--smoke") == 0) smoke = true;
         if (strcmp(argv[i], "--touch") == 0) touchUi = true;
         if (strcmp(argv[i], "--no-touch") == 0) touchUi = false;
@@ -46,7 +44,7 @@ int runApplication(int argc, char** argv)
     // На телефоне окно всегда занимает весь экран.
     winFlags = SDL_WINDOW_FULLSCREEN;
 #endif
-    winFlags |= (screens || smoke) ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN;
+    winFlags |= smoke ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN;
     SDL_Window* win = SDL_CreateWindow(
         "Апартаменты Даймонд — Колян",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
@@ -58,7 +56,7 @@ int runApplication(int argc, char** argv)
     }
 
     Uint32 rflags = SDL_RENDERER_ACCELERATED;
-    if (!screens && !smoke) rflags |= SDL_RENDERER_PRESENTVSYNC;
+    if (!smoke) rflags |= SDL_RENDERER_PRESENTVSYNC;
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, rflags);
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) {
@@ -83,7 +81,7 @@ int runApplication(int argc, char** argv)
 #else
     game.touch.mouseFallback = true;    // --touch удобно проверять мышью
 #endif
-    if (screens || smoke) game.persistControls = false;
+    if (smoke) game.persistControls = false;
     if (!game.init(ren)) {
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
@@ -91,13 +89,6 @@ int runApplication(int argc, char** argv)
         return 1;
     }
 
-    if (screens) {
-        game.makeScenarios();
-        SDL_DestroyRenderer(ren);
-        SDL_DestroyWindow(win);
-        SDL_Quit();
-        return 0;
-    }
     if (smoke) {
         game.runSmoke();
         SDL_DestroyRenderer(ren);

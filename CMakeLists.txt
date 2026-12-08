@@ -29,7 +29,6 @@ set(KOLEK_SOURCES
     src/rendering/items.cpp
     src/rendering/actors.cpp
     src/rendering/ui.cpp
-    src/diagnostics/screenshots.cpp
     src/diagnostics/smoke.cpp
 )
 

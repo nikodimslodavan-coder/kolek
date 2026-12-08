@@ -370,8 +370,6 @@ struct Game {
     void drawExitConfirmation();
 
     // --- служебное ----------------------------------------------------------
-    void screenshot(const char* path);
-    void makeScenarios();
     void runSmoke();
 };
 
