@@ -87,6 +87,8 @@ struct Game {
     bool quitRequested = false;   // «Выход» в главном меню
     ExitAction exitAction = EXIT_NONE;
     bool exitAccepted = false;    // по умолчанию выбрана отмена
+    // После отмены выхода из игры следующий запрос закрывает её сразу.
+    bool exitSkipPrompt = false;
     bool persistControls = true;  // не трогать файл в служебных режимах
 
     // Слайды между уровнями.

@@ -2164,6 +2164,12 @@ void Game::runSmoke()
     }
     bool escQuitCancel = (state == ST_TITLE && !quitRequested && exitAction == EXIT_NONE);
 
+    // После отмены выхода повторный запрос закрывает игру сразу, без диалога.
+    requestExit(EXIT_GAME);
+    bool exitSkip = (quitRequested && exitAction == EXIT_NONE);
+    quitRequested = false;
+    exitSkipPrompt = false;
+
     // «Выход» открывает подтверждение, отмена оставляет игру открытой.
     menuIndex = 3;
     {
@@ -2179,6 +2185,7 @@ void Game::runSmoke()
     }
     bool quitCancelled = (!quitRequested && exitAction == EXIT_NONE && state == ST_TITLE);
     // Тот же запрос используется для SDL_QUIT (крестик окна, Alt+F4).
+    exitSkipPrompt = false; // отмена выше уже взвела быстрый выход
     requestExit(EXIT_GAME);
     {
         Input in;
@@ -2186,6 +2193,7 @@ void Game::runSmoke()
         update(1.0f / 120.0f, in);
     }
     bool quitBack = (!quitRequested && exitAction == EXIT_NONE);
+    exitSkipPrompt = false; // проверяем обычный диалог с выбором «ДА»
     requestExit(EXIT_GAME);
     {
         Input in;
@@ -2231,11 +2239,12 @@ void Game::runSmoke()
     bool menuOk = menuStart && menuMultiplayer && netDesktopBlocked &&
                   menuSettings && bindWaiting && menuRebind &&
                   bindWaiting2 && menuRebind2 && settingsBack && escMenu &&
-                  escQuitPrompt && escQuitCancel && exitQuits && moveAimOk && exitPrompt && exitPaused &&
+                  escQuitPrompt && escQuitCancel && exitSkip && exitQuits &&
+                  moveAimOk && exitPrompt && exitPaused &&
                   exitCancelled && exitBack && quitPrompt && quitCancelled && quitBack;
-    SDL_Log("exitconfirm: level=%d pause=%d cancel=%d back=%d quit=%d cancel=%d back=%d",
+    SDL_Log("exitconfirm: level=%d pause=%d cancel=%d back=%d quit=%d cancel=%d back=%d skip=%d",
             exitPrompt, exitPaused, exitCancelled, exitBack,
-            quitPrompt, quitCancelled, quitBack);
+            quitPrompt, quitCancelled, quitBack, exitSkip);
     SDL_Log("menu: start=%d mp=%d netblocked=%d settings=%d bind=%d/%d "
             "rebind=%d/%d back=%d esc=%d escquit=%d esccancel=%d exit=%d "
             "moveaim=%d/%d/%d ok=%d",

@@ -6,6 +6,13 @@ namespace kolek {
 
 void Game::requestExit(ExitAction action)
 {
+    // Если игрок уже отменил выход из игры, второй раз не спрашиваем.
+    if (action == EXIT_GAME && exitSkipPrompt && !quitRequested) {
+        quitRequested = true;
+        exitAction = EXIT_NONE;
+        exitAccepted = false;
+        return;
+    }
     if (exitAction == action) return;
     exitAction = action;
     exitAccepted = false;
@@ -15,13 +22,14 @@ void Game::update(float dt, const Input& in)
 {
     if (exitAction != EXIT_NONE) {
         // Мир и все таймеры стоят, пока игрок принимает решение.
+        const ExitAction action = exitAction;
         if (in.back) {
+            if (action == EXIT_GAME) exitSkipPrompt = true;
             exitAction = EXIT_NONE;
         } else {
             if (in.menuUp || in.menuDown || in.menuLeft || in.menuRight)
                 exitAccepted = !exitAccepted;
             if (in.confirm) {
-                ExitAction action = exitAction;
                 if (exitAccepted) {
                     if (action == EXIT_GAME) {
                         quitRequested = true;
@@ -35,6 +43,9 @@ void Game::update(float dt, const Input& in)
                         menuIndex = 0;
                         titleBlink = 0;
                     }
+                } else if (action == EXIT_GAME) {
+                    // Отмена выхода: следующий запрос закроет игру сразу.
+                    exitSkipPrompt = true;
                 }
                 exitAction = EXIT_NONE;
             }
