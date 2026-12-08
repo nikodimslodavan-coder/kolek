@@ -34,7 +34,12 @@ Input collectInput(const Controls& controls, const TouchControls& touch,
 
     in.spacePressed = edgeAction(CA_JUMP) || tc.pressed[TB_JUMP];
     in.shootPressed = edgeAction(CA_SHOOT) || tc.pressed[TB_SHOOT];
+    in.shootHeld = held(CA_SHOOT) || tc.held[TB_SHOOT];
     in.restart = edgeAction(CA_RESTART) || tc.pressed[TB_RESTART];
+    // S в DEATHMATCH переключает оружие; в остальных режимах она остаётся
+    // обычной клавишей «вниз».
+    in.weaponSwitch = edge(SDL_SCANCODE_S) || tc.pressed[TB_WEAPON];
+    in.sHeld = ks[SDL_SCANCODE_S];
     // Меню всегда ходит на W/S и стрелках, подтверждение — Enter/Space
     // или экранная кнопка «ОК», в настройках A/D и ←/→ выбирают одну из
     // двух кнопок, назад — Esc, Android-кнопка «назад» или «МЕНЮ».

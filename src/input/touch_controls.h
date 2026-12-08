@@ -13,7 +13,7 @@ enum TouchButton {
     TB_AV0, TB_AV1, TB_AV2, TB_AV3, TB_AV4, TB_AV5,
     TB_HOST, TB_JOIN,
     TB_CHAT, TB_SEND, TB_START,
-    TB_MODE,
+    TB_MODE, TB_WEAPON,
     TB_COUNT
 };
 
@@ -57,11 +57,18 @@ struct TouchControls {
         rect[TB_START] = SDL_Rect{382, 198,  84, 28 };
         // Режим матча: хост переключает кооператив/DEATHMATCH.
         rect[TB_MODE]  = SDL_Rect{244,  22, 226, 14 };
+        // DEATHMATCH: смена дробовика и автомата (в бою, над прыжком).
+        rect[TB_WEAPON] = SDL_Rect{356, 146,  56, 26 };
     }
 
     bool visible(int b) const
     {
         return (visibleMask & (1u << static_cast<unsigned>(b))) != 0;
+    }
+
+    void hide(int b)
+    {
+        visibleMask &= ~(1u << static_cast<unsigned>(b));
     }
 
     void setVisibleForState(int state, bool confirmingExit = false)
@@ -101,7 +108,7 @@ struct TouchControls {
             case ST_DYING:
             default:
                 add(TB_LEFT); add(TB_RIGHT); add(TB_UP); add(TB_DOWN);
-                add(TB_JUMP); add(TB_SHOOT); add(TB_BACK);
+                add(TB_JUMP); add(TB_SHOOT); add(TB_BACK); add(TB_WEAPON);
                 break;
         }
         visibleMask = m;

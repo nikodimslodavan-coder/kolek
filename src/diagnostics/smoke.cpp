@@ -2387,7 +2387,14 @@ void Game::runSmoke()
     netGame = true;
     bool dmStartOk = (mpMode == 1 && state == ST_PLAY && levelIndex == 7 &&
                       monsters.empty() && cups.empty() && dmHp == DM_HP &&
-                      netPlayers.size() == 2 && netRemotes.size() == 1);
+                      dmArmor == DM_ARMOR_HITS && dmWeapon == 0 &&
+                      dmAmmo[1] == DM_RIFLE_MAG &&
+                      netPlayers.size() == 2 && netRemotes.size() == 1 &&
+                      netPlayers[1].armor == DM_ARMOR_HITS);
+
+    // Запоминаем проверенную точку стрельбы до шагов физики.
+    const float dmSafeX = player.x;
+    const float dmSafeY = player.y;
 
     if (!netRemotes.empty()) {
         netRemotes[0].body.x = player.x + 28.0f;
@@ -2395,15 +2402,23 @@ void Game::runSmoke()
         netRemotes[0].targetX = netRemotes[0].body.x;
         netRemotes[0].targetY = netRemotes[0].body.y;
         netRemotes[0].hp = DM_HP;
+        netRemotes[0].armor = DM_ARMOR_HITS;
     }
     float dmOx = player.x + player.w + 1.0f;
     float dmOy = player.y + 12.0f;
+    // Дробовик: семь дробин, шесть гасит броня, седьмая снимает 10 HP.
     mpDmHostFire(1, dmOx, dmOy, 0.0f, 1);
-    bool dmHitOk = (netPlayers[1].hp < DM_HP && !netRemotes.empty() &&
-                    netRemotes[0].hp < DM_HP);
+    bool dmHitOk = (netPlayers[1].hp == DM_HP - DM_PELLET_DMG &&
+                    netPlayers[1].armor == 0 && !netRemotes.empty() &&
+                    netRemotes[0].hp == DM_HP - DM_PELLET_DMG &&
+                    netRemotes[0].armor == 0);
 
     netPlayers[1].hp = 5;
-    if (!netRemotes.empty()) netRemotes[0].hp = 5;
+    netPlayers[1].armor = 0;
+    if (!netRemotes.empty()) {
+        netRemotes[0].hp = 5;
+        netRemotes[0].armor = 0;
+    }
     int fragsBefore = netPlayers[0].frags;
     mpDmHostFire(1, dmOx, dmOy, 0.0f, 1);
     bool dmKillOk = (netPlayers[1].hp == 0 &&
@@ -2412,7 +2427,59 @@ void Game::runSmoke()
 
     updateDeathmatch(DM_RESPAWN_TIME + 0.1f, Input{});
     bool dmRespawnOk = (netPlayers[1].hp == DM_HP &&
-                        (netRemotes.empty() || netRemotes[0].hp == DM_HP));
+                        netPlayers[1].armor == DM_ARMOR_HITS &&
+                        (netRemotes.empty() ||
+                         (netRemotes[0].hp == DM_HP &&
+                          netRemotes[0].armor == DM_ARMOR_HITS)));
+
+    // S меняет оружие: автомат получает свой магазин.
+    if (!netRemotes.empty()) {
+        netRemotes[0].body.x = player.x + 28.0f;
+        netRemotes[0].body.y = player.y;
+        netRemotes[0].targetX = netRemotes[0].body.x;
+        netRemotes[0].targetY = netRemotes[0].body.y;
+    }
+    Input dmSwitch;
+    dmSwitch.weaponSwitch = true;
+    updateDeathmatch(1.0f / 60.0f, dmSwitch);
+    bool dmSwitchOk = (dmWeapon == 1 && mag == DM_RIFLE_MAG);
+
+    // После шага физики цель и дуло пересчитываем: игрок мог сместиться.
+    // Возвращаем игрока в проверенную точку, откуда дробовик уже попадал.
+    auto aimAtTarget = [&]() {
+        player.x = dmSafeX;
+        player.y = dmSafeY;
+        player.vx = player.vy = 0;
+        if (!netRemotes.empty()) {
+            netRemotes[0].body.x = player.x + 28.0f;
+            netRemotes[0].body.y = player.y;
+            netRemotes[0].body.vx = netRemotes[0].body.vy = 0;
+            netRemotes[0].targetX = netRemotes[0].body.x;
+            netRemotes[0].targetY = netRemotes[0].body.y;
+        }
+        dmOx = player.x + player.w + 1.0f;
+        dmOy = player.y + 12.0f;
+    };
+
+    // Автомат: одна пуля, броня гасит её целиком.
+    aimAtTarget();
+    netPlayers[1].hp = DM_HP;
+    netPlayers[1].armor = DM_ARMOR_HITS;
+    if (!netRemotes.empty()) {
+        netRemotes[0].hp = DM_HP;
+        netRemotes[0].armor = DM_ARMOR_HITS;
+    }
+    mpDmHostFire(1, dmOx, dmOy, 0.0f, 1, 1);
+    bool dmRifleArmorOk = (netPlayers[1].hp == DM_HP &&
+                           netPlayers[1].armor == DM_ARMOR_HITS - 1);
+    netPlayers[1].armor = 0;
+    netPlayers[1].hp = DM_HP;
+    if (!netRemotes.empty()) {
+        netRemotes[0].armor = 0;
+        netRemotes[0].hp = DM_HP;
+    }
+    mpDmHostFire(1, dmOx, dmOy, 0.0f, 1, 1);
+    bool dmRifleOk = (netPlayers[1].hp == DM_HP - DM_RIFLE_DMG);
 
     netMode = NET_CLIENT;
     netLocalId = 2;
@@ -2420,13 +2487,14 @@ void Game::runSmoke()
     netGame = true;
     mpMode = 1;
     dmHp = DM_HP;
+    dmArmor = DM_ARMOR_HITS;
     dmFrags = 0;
     state = ST_PLAY;
     NetEvent dmHitEv;
     dmHitEv.type = NET_EV_PAYLOAD;
-    dmHitEv.data = "DMHIT|2|1|40|0|100|120";
+    dmHitEv.data = "DMHIT|2|1|40|0|100|120|4";
     handleNetEvent(dmHitEv);
-    bool dmClientHitOk = (dmHp == 40);
+    bool dmClientHitOk = (dmHp == 40 && dmArmor == 4);
 
     tracers.clear();
     NetEvent dmFireEv;
@@ -2435,18 +2503,28 @@ void Game::runSmoke()
     handleNetEvent(dmFireEv);
     bool dmFireOk = (static_cast<int>(tracers.size()) == PELLET_COUNT);
 
+    // Автомат рисует один трассер вместо веера дроби.
+    tracers.clear();
+    NetEvent dmRifleFireEv;
+    dmRifleFireEv.type = NET_EV_PAYLOAD;
+    dmRifleFireEv.data = "DMFIRE|1|7|100|120|0|1|1";
+    handleNetEvent(dmRifleFireEv);
+    bool dmRifleFireOk = (static_cast<int>(tracers.size()) == 1);
+
     NetEvent dmScoreEv;
     dmScoreEv.type = NET_EV_PAYLOAD;
-    dmScoreEv.data = "DMSCORE|1,3,100;2,1,40";
+    dmScoreEv.data = "DMSCORE|1,3,100,6;2,1,40,4";
     handleNetEvent(dmScoreEv);
-    bool dmScoreOk = (dmFrags == 1 && dmHp == 40 && netPlayers.size() == 2 &&
-                      netPlayers[0].frags == 3);
+    bool dmScoreOk = (dmFrags == 1 && dmHp == 40 && dmArmor == 4 &&
+                      netPlayers.size() == 2 && netPlayers[0].frags == 3 &&
+                      netPlayers[0].armor == 6);
 
     NetEvent dmRespawnEv;
     dmRespawnEv.type = NET_EV_PAYLOAD;
-    dmRespawnEv.data = "DMRESPAWN|2|710|2480|100";
+    dmRespawnEv.data = "DMRESPAWN|2|710|2480|100|6";
     handleNetEvent(dmRespawnEv);
-    bool dmClientRespawnOk = (dmHp == DM_HP && std::fabs(player.x - 71.0f) < 1.0f);
+    bool dmClientRespawnOk = (dmHp == DM_HP && dmArmor == DM_ARMOR_HITS &&
+                              std::fabs(player.x - 71.0f) < 1.0f);
 
     NetEvent dmWinEv;
     dmWinEv.type = NET_EV_PAYLOAD;
@@ -2464,16 +2542,19 @@ void Game::runSmoke()
     bool netOk = netHelloOk && netLobbyOk && netCupOk && netDoorOk &&
                  dmLobbyOk && dmStartOk && dmHitOk && dmKillOk &&
                  dmRespawnOk && dmClientHitOk && dmFireOk && dmScoreOk &&
-                 dmClientRespawnOk && dmWinOk;
+                 dmClientRespawnOk && dmWinOk && dmSwitchOk &&
+                 dmRifleArmorOk && dmRifleOk && dmRifleFireOk;
     SDL_Log("netproto: hello=%d lobby=%d cup=%d door=%d ok=%d",
             netHelloOk ? 1 : 0, netLobbyOk ? 1 : 0,
             netCupOk ? 1 : 0, netDoorOk ? 1 : 0, netOk ? 1 : 0);
     SDL_Log("deathmatch: lobby=%d start=%d hit=%d kill=%d respawn=%d "
-            "chit=%d fire=%d score=%d crespawn=%d win=%d ok=%d",
+            "chit=%d fire=%d score=%d crespawn=%d win=%d switch=%d "
+            "rar=%d rifle=%d rfire=%d ok=%d",
             dmLobbyOk ? 1 : 0, dmStartOk ? 1 : 0, dmHitOk ? 1 : 0,
             dmKillOk ? 1 : 0, dmRespawnOk ? 1 : 0, dmClientHitOk ? 1 : 0,
             dmFireOk ? 1 : 0, dmScoreOk ? 1 : 0, dmClientRespawnOk ? 1 : 0,
-            dmWinOk ? 1 : 0, netOk ? 1 : 0);
+            dmWinOk ? 1 : 0, dmSwitchOk ? 1 : 0, dmRifleArmorOk ? 1 : 0,
+            dmRifleOk ? 1 : 0, dmRifleFireOk ? 1 : 0, netOk ? 1 : 0);
 
     // Снимок мира: хост упаковывает монстров, пули, гранаты, кубки и
     // украшения — клиент обязан применить всё это из одного пакета.

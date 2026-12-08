@@ -119,6 +119,8 @@ int runApplication(int argc, char** argv)
         bool swallowMenu = false;
         bool backQueued = false;
         game.touch.setVisibleForState(game.state, game.exitAction != EXIT_NONE);
+        if (!(game.netGame && game.mpMode == 1))
+            game.touch.hide(TB_WEAPON);
         game.touch.beginFrame();
         int winW = 0, winH = 0;
         SDL_GetWindowSize(win, &winW, &winH);

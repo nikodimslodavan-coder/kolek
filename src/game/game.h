@@ -27,9 +27,10 @@ struct NetPlayer {
     bool host = false;
     bool local = false;
     std::string endpoint;
-    // DEATHMATCH: очки, здоровье и таймер возрождения.
+    // DEATHMATCH: очки, здоровье, броня и таймер возрождения.
     int frags = 0;
     int hp = DM_HP;
+    int armor = DM_ARMOR_HITS;
     float respawnTimer = 0;
 };
 
@@ -40,9 +41,10 @@ struct RemotePlayer {
     Body body;
     float targetX = 0, targetY = 0;
     float muzzle = 0;
-    // DEATHMATCH: здоровье и фраги для подписей над головой.
+    // DEATHMATCH: здоровье, броня и фраги для подписей над головой.
     int frags = 0;
     int hp = DM_HP;
+    int armor = DM_ARMOR_HITS;
 };
 
 struct ChatLine {
@@ -156,7 +158,10 @@ struct Game {
     int textEdit = 0;             // 0 — нет, 1 — имя, 2 — чат
     int mpMode = 0;               // 0 — кооператив, 1 — DEATHMATCH
     int dmHp = DM_HP;             // локальное здоровье в DEATHMATCH
+    int dmArmor = DM_ARMOR_HITS;  // прочность бронежилета
     int dmFrags = 0;              // локальные фраги
+    int dmWeapon = 0;             // 0 — дробовик, 1 — автомат
+    int dmAmmo[2] = {MAG_SIZE, DM_RIFLE_MAG}; // патроны по оружиям
     float dmRespawn = 0;          // косметический отсчёт до возрождения
     int dmWinnerId = 0;           // 0 — матч идёт, иначе победитель
     float dmScoreTimer = 0;       // хост: период рассылки таблицы фрагов
@@ -238,13 +243,17 @@ struct Game {
     void mpStartCoop(uint32_t seed, int level, int mode = 0);
     void mpToggleMode();
     void updateDeathmatch(float dt, const Input& in);
-    void mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing);
+    void dmSwitchWeapon();
+    int weaponMagSize() const;
+    float weaponReloadTime(int missing) const;
+    void mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing,
+                      int weapon = 0);
     void mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
-                      float hx, float hy);
-    void mpDmRespawn(int id, float x, float y, int hp);
+                      float hx, float hy, int armor);
+    void mpDmRespawn(int id, float x, float y, int hp, int armor);
     void mpDmBroadcastScore();
     void mpDmApplyScore(const std::string& list);
-    void mpDmDrawTracers(float ox, float oy, float ang);
+    void mpDmDrawTracers(float ox, float oy, float ang, int weapon = 0);
     float mpDmSpawnX(int id) const;
     void mpAddChat(const std::string& sender, const std::string& text);
     void mpSendChat();
@@ -256,7 +265,8 @@ struct Game {
     void mpSendShot();
     void mpSendCup(int index);
     void mpTakeRemoteCup(int index);
-    void mpSendFire(float ox, float oy, float aimAng, int facing);
+    void mpSendFire(float ox, float oy, float aimAng, int facing,
+                    int weapon = 0);
     void mpApplyRemoteFire(int id, float ox, float oy, float aimAng, int facing);
     void mpSendJewel(int index);
     void mpApplyRemoteJewel(int index);

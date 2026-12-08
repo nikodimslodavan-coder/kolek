@@ -13,10 +13,11 @@ void Game::drawHUD()
     const bool stationLevel = (levelIndex == 5);
     const bool mansionLevel = (levelIndex == 6);
     const bool dmMode = (netGame && mpMode == 1);
+    const bool dmRifle = dmMode && dmWeapon == 1;
 
     if (dmMode) {
-        // Слева — здоровье, в центре — фраги, справа — патроны и таблица.
-        SDL_Rect hpPanel{4, 4, 112, 17};
+        // Слева — здоровье и броня, в центре — фраги, справа — патроны.
+        SDL_Rect hpPanel{4, 4, 140, 17};
         SDL_SetRenderDrawColor(ren, 10, 8, 12, 155);
         SDL_RenderFillRect(ren, &hpPanel);
         float hk = clampf(static_cast<float>(dmHp) / DM_HP, 0.0f, 1.0f);
@@ -36,6 +37,19 @@ void Game::drawHUD()
         SDL_RenderDrawRect(ren, &barBg);
         pixfont::drawText(ren, 87, 9, std::to_string(std::max(0, dmHp)), 1,
                           SDL_Color{255, 226, 206, 255}, false);
+
+        // Бронежилет: синий щит и остаток прочности.
+        int ax = 106;
+        SDL_Color ac = dmArmor > 0 ? SDL_Color{92, 146, 218, 255}
+                                   : SDL_Color{68, 60, 64, 220};
+        fillTriangle(ax, 7, ax + 4, 8, ax + 4, 15, ac);
+        fillTriangle(ax + 8, 7, ax + 4, 8, ax + 4, 15, ac);
+        SDL_SetRenderDrawColor(ren, 20, 26, 38, 220);
+        SDL_Rect slit{ax + 3, 9, 2, 4};
+        SDL_RenderFillRect(ren, &slit);
+        pixfont::drawText(ren, ax + 11, 9, std::to_string(dmArmor), 1,
+                          dmArmor > 0 ? SDL_Color{196, 224, 255, 255}
+                                      : SDL_Color{130, 124, 120, 220}, false);
     } else if (bossLevel) {
         // На парковке вместо кубков — полоса здоровья босса.
         int bossHp = 0, bossMax = BOSS_HP;
@@ -208,39 +222,71 @@ void Game::drawHUD()
     {
         int ix = ammoPanel.x + 4;
         int iy = ammoPanel.y + 4;
-        SDL_SetRenderDrawColor(ren, 104, 68, 36, 255);
-        SDL_Rect stock{ix, iy + 3, 4, 4};
-        SDL_RenderFillRect(ren, &stock);
-        SDL_SetRenderDrawColor(ren, 70, 74, 84, 255);
-        SDL_Rect body{ix + 3, iy + 3, 10, 3};
-        SDL_RenderFillRect(ren, &body);
-        SDL_SetRenderDrawColor(ren, 140, 146, 158, 255);
-        SDL_Rect barrel{ix + 12, iy + 3, 5, 2};
-        SDL_RenderFillRect(ren, &barrel);
-        SDL_SetRenderDrawColor(ren, 120, 82, 44, 255);
-        SDL_Rect pump{ix + 8, iy + 6, 4, 2};
-        SDL_RenderFillRect(ren, &pump);
+        if (dmRifle) {
+            // Автомат: длинный ствол, приклад и магазин.
+            SDL_SetRenderDrawColor(ren, 96, 64, 36, 255);
+            SDL_Rect stock{ix, iy + 4, 4, 4};
+            SDL_RenderFillRect(ren, &stock);
+            SDL_SetRenderDrawColor(ren, 74, 78, 88, 255);
+            SDL_Rect body{ix + 3, iy + 3, 11, 4};
+            SDL_RenderFillRect(ren, &body);
+            SDL_SetRenderDrawColor(ren, 150, 156, 168, 255);
+            SDL_Rect barrel{ix + 13, iy + 4, 8, 2};
+            SDL_RenderFillRect(ren, &barrel);
+            SDL_SetRenderDrawColor(ren, 92, 60, 34, 255);
+            SDL_Rect grip{ix + 8, iy + 7, 3, 3};
+            SDL_RenderFillRect(ren, &grip);
+        } else {
+            SDL_SetRenderDrawColor(ren, 104, 68, 36, 255);
+            SDL_Rect stock{ix, iy + 3, 4, 4};
+            SDL_RenderFillRect(ren, &stock);
+            SDL_SetRenderDrawColor(ren, 70, 74, 84, 255);
+            SDL_Rect body{ix + 3, iy + 3, 10, 3};
+            SDL_RenderFillRect(ren, &body);
+            SDL_SetRenderDrawColor(ren, 140, 146, 158, 255);
+            SDL_Rect barrel{ix + 12, iy + 3, 5, 2};
+            SDL_RenderFillRect(ren, &barrel);
+            SDL_SetRenderDrawColor(ren, 120, 82, 44, 255);
+            SDL_Rect pump{ix + 8, iy + 6, 4, 2};
+            SDL_RenderFillRect(ren, &pump);
+        }
     }
 
-    std::string ammoText = std::to_string(mag) + "/" + std::to_string(MAG_SIZE);
+    int magCap = weaponMagSize();
+    std::string ammoText = std::to_string(mag) + "/" + std::to_string(magCap);
     pixfont::drawText(ren, ammoPanel.x + 24, 9, ammoText, 1,
                       lowAmmo ? SDL_Color{230, 120, 90, 255}
                               : SDL_Color{245, 235, 215, 255}, false);
 
-    for (int i = 0; i < MAG_SIZE; ++i) {
-        int px = ammoPanel.x + 46 + i * 5;
-        int py = ammoPanel.y + 5;
-        if (i < mag) {
-            SDL_SetRenderDrawColor(ren, 222, 172, 74, 255);
-            SDL_Rect shell{px, py, 3, 7};
-            SDL_RenderFillRect(ren, &shell);
-            SDL_SetRenderDrawColor(ren, 255, 214, 120, 255);
-            SDL_Rect tip{px, py, 3, 2};
-            SDL_RenderFillRect(ren, &tip);
-        } else {
-            SDL_SetRenderDrawColor(ren, 70, 58, 46, 220);
-            SDL_Rect shell{px, py, 3, 7};
-            SDL_RenderDrawRect(ren, &shell);
+    if (dmRifle) {
+        // У автомата 30 патронов: показываем не гильзы, а полосу магазина.
+        float ak = magCap > 0 ? clampf(static_cast<float>(mag) / magCap, 0.0f, 1.0f)
+                              : 0.0f;
+        SDL_SetRenderDrawColor(ren, 52, 44, 36, 230);
+        SDL_Rect bg{ammoPanel.x + 58, ammoPanel.y + 6, 26, 5};
+        SDL_RenderFillRect(ren, &bg);
+        SDL_SetRenderDrawColor(ren, 222, 172, 74, 255);
+        SDL_Rect fill{ammoPanel.x + 58, ammoPanel.y + 6,
+                      static_cast<int>(26 * ak), 5};
+        SDL_RenderFillRect(ren, &fill);
+        SDL_SetRenderDrawColor(ren, 120, 88, 54, 220);
+        SDL_RenderDrawRect(ren, &bg);
+    } else {
+        for (int i = 0; i < MAG_SIZE; ++i) {
+            int px = ammoPanel.x + 46 + i * 5;
+            int py = ammoPanel.y + 5;
+            if (i < mag) {
+                SDL_SetRenderDrawColor(ren, 222, 172, 74, 255);
+                SDL_Rect shell{px, py, 3, 7};
+                SDL_RenderFillRect(ren, &shell);
+                SDL_SetRenderDrawColor(ren, 255, 214, 120, 255);
+                SDL_Rect tip{px, py, 3, 2};
+                SDL_RenderFillRect(ren, &tip);
+            } else {
+                SDL_SetRenderDrawColor(ren, 70, 58, 46, 220);
+                SDL_Rect shell{px, py, 3, 7};
+                SDL_RenderDrawRect(ren, &shell);
+            }
         }
     }
 
@@ -296,9 +342,13 @@ void Game::drawHUD()
     // Короткая подсказка в начале — тонкая полоска без рамки.
     if (introTimer < 14.0f) {
         float a = introTimer < 11.0f ? 1.0f : clampf((14.0f - introTimer) / 3.0f, 0.0f, 1.0f);
-        std::string hint = touch.enabled
-            ? "СЛЕВА - ИДТИ И ЛАЗАТЬ   СПРАВА - ПРЫЖОК И ОГОНЬ"
-            : "A/D ИДТИ  W/↑ ПРИЦЕЛ ВВЕРХ  S/↓ ВНИЗ  CTRL ВЫСТРЕЛ";
+        std::string hint = dmMode
+            ? (touch.enabled
+                   ? "СЛЕВА - ИДТИ   СПРАВА - ПРЫЖОК, ОГОНЬ И ОРУЖИЕ"
+                   : "A/D ИДТИ  W/↑ ВВЕРХ  ↓ ВНИЗ  S ОРУЖИЕ  CTRL ОГОНЬ")
+            : (touch.enabled
+                   ? "СЛЕВА - ИДТИ И ЛАЗАТЬ   СПРАВА - ПРЫЖОК И ОГОНЬ"
+                   : "A/D ИДТИ  W/↑ ПРИЦЕЛ ВВЕРХ  S/↓ ВНИЗ  CTRL ВЫСТРЕЛ");
         int tw = pixfont::textWidth(hint, 1);
         SDL_SetRenderDrawColor(ren, 8, 6, 10, static_cast<Uint8>(120 * a));
         SDL_Rect hp{VIEW_W / 2 - tw / 2 - 4, VIEW_H - 13, tw + 8, 10};
@@ -324,6 +374,8 @@ void Game::drawTouchControls()
 {
     if (!touch.enabled) return;
     touch.setVisibleForState(state, exitAction != EXIT_NONE);
+    // Смена оружия нужна только в сетевом DEATHMATCH.
+    if (!(netGame && mpMode == 1)) touch.hide(TB_WEAPON);
 
     auto button = [&](int b, const char* label, int labelScale) {
         if (!touch.visible(b)) return;
@@ -365,6 +417,7 @@ void Game::drawTouchControls()
     button(TB_RIGHT, "→", 2);
     button(TB_JUMP, "ПРЫЖОК", 1);
     button(TB_SHOOT, inMenu ? "ОК" : "ОГОНЬ", inMenu ? 2 : 1);
+    button(TB_WEAPON, "ОРУЖИЕ", 1);
     button(TB_BACK, "МЕНЮ", 1);
     button(TB_RESTART, "ЗАНОВО", 1);
 }

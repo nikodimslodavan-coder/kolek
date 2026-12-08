@@ -379,12 +379,21 @@ void Game::mpStartCoop(uint32_t seed, int level, int mode)
         grenades.clear();
         bossDefeated = false;
         dmHp = DM_HP;
+        dmArmor = DM_ARMOR_HITS;
         dmFrags = 0;
+        dmWeapon = 0;
+        dmAmmo[0] = MAG_SIZE;
+        dmAmmo[1] = DM_RIFLE_MAG;
+        mag = MAG_SIZE;
+        reloading = false;
+        reloadTimer = 0;
+        shootCd = 0;
         dmRespawn = 0;
         dmWinnerId = 0;
         for (NetPlayer& p : netPlayers) {
             p.frags = 0;
             p.hp = DM_HP;
+            p.armor = DM_ARMOR_HITS;
             p.respawnTimer = 0;
         }
     }
@@ -406,6 +415,7 @@ void Game::mpStartCoop(uint32_t seed, int level, int mode)
                     rp.body.y = rp.targetY = lvl.spawnPY;
                     rp.body.vx = rp.body.vy = 0;
                     rp.hp = DM_HP;
+                    rp.armor = DM_ARMOR_HITS;
                     rp.frags = 0;
                     break;
                 }
@@ -441,11 +451,18 @@ void Game::mpStartGame()
     mpStartCoop(seed, level, mpMode);
 }
 
-void Game::mpDmDrawTracers(float ox, float oy, float ang)
+void Game::mpDmDrawTracers(float ox, float oy, float ang, int weapon)
 {
-    for (int i = 0; i < PELLET_COUNT; ++i) {
-        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
-        float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+    const bool rifle = (weapon == 1);
+    const int rays = rifle ? 1 : PELLET_COUNT;
+    for (int i = 0; i < rays; ++i) {
+        float a;
+        if (rifle) {
+            a = ang + rndf(rngState, -DM_RIFLE_SPREAD, DM_RIFLE_SPREAD);
+        } else {
+            float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+            a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+        }
         float dx = std::cos(a);
         float dy = std::sin(a);
         float ex = ox + dx * SHOT_RANGE;
@@ -464,23 +481,27 @@ void Game::mpDmDrawTracers(float ox, float oy, float ang)
         tr.y0 = oy;
         tr.x1 = ex;
         tr.y1 = ey;
-        tr.life = tr.maxLife = 0.2f;
-        tr.color = SDL_Color{255, 226, 150, 255};
+        tr.life = tr.maxLife = rifle ? 0.12f : 0.2f;
+        tr.color = rifle ? SDL_Color{255, 238, 180, 255}
+                         : SDL_Color{255, 226, 150, 255};
         tracers.push_back(tr);
     }
 }
 
 void Game::mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
-                        float hx, float hy)
+                        float hx, float hy, int armor)
 {
     (void)shooterId;
     if (mpMode != 1) return;
+    int ar = std::max(0, armor);
     if (NetPlayer* p = mpPlayerById(targetId)) {
         p->hp = std::max(0, hp);
+        p->armor = ar;
         if (dead) p->respawnTimer = DM_RESPAWN_TIME;
     }
     if (targetId == netLocalId) {
         dmHp = std::max(0, hp);
+        dmArmor = ar;
         if (dead) {
             dmRespawn = DM_RESPAWN_TIME;
             player.vx = player.vy = 0;
@@ -492,6 +513,7 @@ void Game::mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
         for (RemotePlayer& rp : netRemotes) {
             if (rp.id != targetId) continue;
             rp.hp = std::max(0, hp);
+            rp.armor = ar;
             if (dead) rp.body.vx = 0;
             break;
         }
@@ -511,12 +533,14 @@ void Game::mpDmApplyHit(int targetId, int shooterId, int hp, bool dead,
     }
 }
 
-void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing)
+void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing,
+                        int weapon)
 {
     (void)facing;
     if (netMode != NET_HOST || !netGame || mpMode != 1 || state != ST_PLAY)
         return;
 
+    const bool rifle = (weapon == 1);
     struct Target {
         int id;
         float x, y, w, h;
@@ -538,11 +562,18 @@ void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing
     }
 
     std::vector<int> dmg(targets.size(), 0);
+    std::vector<int> hits(targets.size(), 0);
     std::vector<float> hitX(targets.size(), 0.0f);
     std::vector<float> hitY(targets.size(), 0.0f);
-    for (int i = 0; i < PELLET_COUNT; ++i) {
-        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
-        float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+    const int rays = rifle ? 1 : PELLET_COUNT;
+    for (int i = 0; i < rays; ++i) {
+        float a;
+        if (rifle) {
+            a = ang + rndf(rngState, -DM_RIFLE_SPREAD, DM_RIFLE_SPREAD);
+        } else {
+            float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+            a = ang + fan + rndf(rngState, -0.006f, 0.006f);
+        }
         float dx = std::cos(a);
         float dy = std::sin(a);
         for (float t = 0.0f; t <= SHOT_RANGE; t += 2.5f) {
@@ -559,7 +590,8 @@ void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing
                 }
             }
             if (hit >= 0) {
-                dmg[hit] += DM_PELLET_DMG;
+                dmg[hit] += rifle ? DM_RIFLE_DMG : DM_PELLET_DMG;
+                ++hits[hit];
                 hitX[hit] = px;
                 hitY[hit] = py;
                 break;
@@ -567,13 +599,19 @@ void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing
         }
     }
 
-    bool scored = false;
+    bool changed = false;
     bool matchOver = false;
+    const int perHit = rifle ? DM_RIFLE_DMG : DM_PELLET_DMG;
     for (int j = 0; j < static_cast<int>(targets.size()); ++j) {
-        if (dmg[j] <= 0) continue;
+        if (hits[j] <= 0) continue;
         NetPlayer* victim = mpPlayerById(targets[j].id);
         if (!victim) continue;
-        victim->hp -= dmg[j];
+        // Бронежилет гасит попадания: каждое списывает одну единицу
+        // прочности и полностью убирает урон этого попадания.
+        int absorbed = std::min(hits[j], victim->armor);
+        victim->armor -= absorbed;
+        int damage = dmg[j] - absorbed * perHit;
+        if (damage > 0) victim->hp -= damage;
         bool dead = victim->hp <= 0;
         if (dead) {
             victim->hp = 0;
@@ -586,22 +624,23 @@ void Game::mpDmHostFire(int shooterId, float ox, float oy, float ang, int facing
                     matchOver = true;
                 }
             }
-            scored = true;
         }
+        changed = true;
         std::string msg = "DMHIT|" + std::to_string(victim->id) + "|" +
                           std::to_string(shooterId) + "|" +
                           std::to_string(victim->hp) + "|" +
                           (dead ? "1" : "0") + "|" +
-                          fixed1(hitX[j]) + "|" + fixed1(hitY[j]);
+                          fixed1(hitX[j]) + "|" + fixed1(hitY[j]) + "|" +
+                          std::to_string(victim->armor);
         netBroadcast(msg);
         mpDmApplyHit(victim->id, shooterId, victim->hp, dead,
-                     hitX[j], hitY[j]);
+                     hitX[j], hitY[j], victim->armor);
     }
 
     // Хост рисует свои трассеры в fireShot(); чужие выстрелы нужно
     // показать здесь.
-    if (shooterId != netLocalId) mpDmDrawTracers(ox, oy, ang);
-    if (scored) mpDmBroadcastScore();
+    if (shooterId != netLocalId) mpDmDrawTracers(ox, oy, ang, weapon);
+    if (changed) mpDmBroadcastScore();
 
     if (matchOver) {
         netBroadcast("DMWIN|" + std::to_string(dmWinnerId));
@@ -618,7 +657,7 @@ void Game::mpDmBroadcastScore()
     for (const NetPlayer& p : netPlayers) {
         if (!list.empty()) list += ";";
         list += std::to_string(p.id) + "," + std::to_string(p.frags) + "," +
-                std::to_string(p.hp);
+                std::to_string(p.hp) + "," + std::to_string(p.armor);
     }
     if (list.empty()) list = "-";
     netBroadcast("DMSCORE|" + list);
@@ -631,32 +670,46 @@ void Game::mpDmApplyScore(const std::string& list)
         std::vector<std::string> p = split(item, ',');
         if (p.size() < 3) continue;
         int id = toInt(p[0]);
+        int ar = p.size() > 3 ? toInt(p[3]) : 0;
         if (NetPlayer* np = mpPlayerById(id)) {
             np->frags = toInt(p[1]);
             np->hp = toInt(p[2]);
+            np->armor = ar;
         }
         if (id == netLocalId) {
             dmFrags = toInt(p[1]);
             dmHp = toInt(p[2]);
+            dmArmor = ar;
         }
         for (RemotePlayer& rp : netRemotes) {
             if (rp.id != id) continue;
             rp.frags = toInt(p[1]);
             rp.hp = toInt(p[2]);
+            rp.armor = ar;
             break;
         }
     }
 }
 
-void Game::mpDmRespawn(int id, float x, float y, int hp)
+void Game::mpDmRespawn(int id, float x, float y, int hp, int armor)
 {
+    int ar = std::max(0, armor);
     if (NetPlayer* p = mpPlayerById(id)) {
         p->hp = hp;
+        p->armor = ar;
         p->respawnTimer = 0;
     }
     if (id == netLocalId) {
         dmHp = hp;
+        dmArmor = ar;
         dmRespawn = 0;
+        // Возрождение выдаёт полный комплект: броня и оба магазина.
+        dmAmmo[0] = MAG_SIZE;
+        dmAmmo[1] = DM_RIFLE_MAG;
+        mag = (dmWeapon == 1) ? DM_RIFLE_MAG : MAG_SIZE;
+        reloading = false;
+        reloadTimer = 0;
+        standStill = 0;
         player.x = x;
         player.y = y;
         player.vx = player.vy = 0;
@@ -667,6 +720,7 @@ void Game::mpDmRespawn(int id, float x, float y, int hp)
         for (RemotePlayer& rp : netRemotes) {
             if (rp.id != id) continue;
             rp.hp = hp;
+            rp.armor = ar;
             rp.body.x = rp.targetX = x;
             rp.body.y = rp.targetY = y;
             rp.body.vx = rp.body.vy = 0;
@@ -678,6 +732,15 @@ void Game::mpDmRespawn(int id, float x, float y, int hp)
 
 void Game::updateDeathmatch(float dt, const Input& in)
 {
+    // В DEATHMATCH S — смена оружия, поэтому она не опускает прицел.
+    // Прицел вниз остаётся на ↓ и экранной кнопке.
+    Input playIn = in;
+    if (in.sHeld) {
+        playIn.down = false;
+        playIn.lookDown = false;
+    }
+    if (in.weaponSwitch) dmSwitchWeapon();
+
     if (netMode == NET_HOST) {
         for (NetPlayer& p : netPlayers) {
             if (p.hp > 0 || p.respawnTimer <= 0) continue;
@@ -688,8 +751,9 @@ void Game::updateDeathmatch(float dt, const Input& in)
             float y = lvl.spawnPY;
             netBroadcast("DMRESPAWN|" + std::to_string(p.id) + "|" +
                          fixed1(x) + "|" + fixed1(y) + "|" +
-                         std::to_string(DM_HP));
-            mpDmRespawn(p.id, x, y, DM_HP);
+                         std::to_string(DM_HP) + "|" +
+                         std::to_string(DM_ARMOR_HITS));
+            mpDmRespawn(p.id, x, y, DM_HP, DM_ARMOR_HITS);
         }
         dmScoreTimer -= dt;
         if (dmScoreTimer <= 0.0f) {
@@ -701,10 +765,24 @@ void Game::updateDeathmatch(float dt, const Input& in)
     }
 
     if (dmHp > 0) {
-        updatePlayer(dt, in);
-        updateWeapon(dt, in);
+        updatePlayer(dt, playIn);
+        updateWeapon(dt, playIn);
     }
     updateCamera(dt);
+}
+
+void Game::dmSwitchWeapon()
+{
+    if (!netGame || mpMode != 1 || dmHp <= 0) return;
+    dmAmmo[dmWeapon] = mag;
+    reloading = false;
+    reloadTimer = 0;
+    standStill = 0;
+    dmWeapon = (dmWeapon == 0) ? 1 : 0;
+    mag = dmAmmo[dmWeapon];
+    shootCd = std::max(shootCd, 0.18f);
+    spawnSparkle(player.x + player.w * 0.5f, player.y + 10.0f, 6,
+                 SDL_Color{200, 220, 255, 255});
 }
 
 void Game::mpSendChat()
@@ -766,20 +844,23 @@ void Game::mpTakeRemoteCup(int index)
     takeCup(index, false);
 }
 
-void Game::mpSendFire(float ox, float oy, float aimAng, int facing)
+void Game::mpSendFire(float ox, float oy, float aimAng, int facing, int weapon)
 {
     if (netMode == NET_OFF || !netGame) return;
+    const int wpn = (weapon == 1) ? 1 : 0;
     std::string msg = "FIRE|" + std::to_string(levelIndex) + "|" +
                       fixed1(ox) + "|" + fixed1(oy) + "|" +
                       std::to_string(static_cast<int>(std::lround(aimAng * 1000.0f))) +
                       "|" + std::to_string(facing >= 0 ? 1 : -1);
+    if (mpMode == 1) msg += "|" + std::to_string(wpn);
     if (netMode == NET_HOST) {
         if (mpMode == 1) {
             netBroadcast("DMFIRE|" + std::to_string(netLocalId) + "|" +
                          std::to_string(levelIndex) + "|" + fixed1(ox) + "|" +
                          fixed1(oy) + "|" +
                          std::to_string(static_cast<int>(std::lround(aimAng * 1000.0f))) +
-                         "|" + std::to_string(facing >= 0 ? 1 : -1));
+                         "|" + std::to_string(facing >= 0 ? 1 : -1) + "|" +
+                         std::to_string(wpn));
         } else {
             netBroadcast(msg);
         }
@@ -1590,6 +1671,7 @@ void Game::handleNetEvent(const NetEvent& ev)
         float oy = toInt(f[3]) / 10.0f;
         float ang = toInt(f[4]) / 1000.0f;
         int facing = toInt(f[5], 1) >= 0 ? 1 : -1;
+        int weapon = f.size() > 6 ? toInt(f[6]) : 0;
         if (netMode == NET_HOST) {
             if (!netGame) return;
             NetPlayer* p = mpPlayerByEndpoint(ev.endpoint);
@@ -1602,24 +1684,13 @@ void Game::handleNetEvent(const NetEvent& ev)
                     relay += f[i];
                 }
                 netBroadcast(relay);
-                mpDmHostFire(p->id, ox, oy, ang, facing);
+                mpDmHostFire(p->id, ox, oy, ang, facing, weapon);
             } else {
                 mpApplyRemoteFire(p->id, ox, oy, ang, facing);
             }
         } else {
             // Выстрел хоста: только визуальные трассеры, урон считает хост.
-            for (int i = 0; i < PELLET_COUNT; ++i) {
-                float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
-                float a = ang + fan + rndf(rngState, -0.006f, 0.006f);
-                Tracer tr;
-                tr.x0 = ox;
-                tr.y0 = oy;
-                tr.x1 = ox + std::cos(a) * SHOT_RANGE;
-                tr.y1 = oy + std::sin(a) * SHOT_RANGE;
-                tr.life = tr.maxLife = 0.2f;
-                tr.color = SDL_Color{255, 226, 150, 255};
-                tracers.push_back(tr);
-            }
+            mpDmDrawTracers(ox, oy, ang, weapon);
         }
         return;
     }
@@ -1633,10 +1704,11 @@ void Game::handleNetEvent(const NetEvent& ev)
         float ox = toInt(f[3]) / 10.0f;
         float oy = toInt(f[4]) / 10.0f;
         float ang = toInt(f[5]) / 1000.0f;
-        mpDmDrawTracers(ox, oy, ang);
+        int weapon = f.size() > 7 ? toInt(f[7]) : 0;
+        mpDmDrawTracers(ox, oy, ang, weapon);
         for (RemotePlayer& rp : netRemotes) {
             if (rp.id == id) {
-                rp.muzzle = 0.10f;
+                rp.muzzle = (weapon == 1) ? 0.05f : 0.10f;
                 break;
             }
         }
@@ -1645,9 +1717,10 @@ void Game::handleNetEvent(const NetEvent& ev)
 
     if (kind == "DMHIT") {
         if (f.size() < 7 || mpMode != 1) return;
+        int armor = f.size() > 7 ? toInt(f[7]) : 0;
         mpDmApplyHit(toInt(f[1]), toInt(f[2]), toInt(f[3]),
                      toInt(f[4]) != 0, toInt(f[5]) / 10.0f,
-                     toInt(f[6]) / 10.0f);
+                     toInt(f[6]) / 10.0f, armor);
         if (netMode == NET_HOST) netBroadcast(ev.data);
         return;
     }
@@ -1660,8 +1733,9 @@ void Game::handleNetEvent(const NetEvent& ev)
 
     if (kind == "DMRESPAWN") {
         if (f.size() < 5) return;
+        int armor = f.size() > 5 ? toInt(f[5]) : DM_ARMOR_HITS;
         mpDmRespawn(toInt(f[1]), toInt(f[2]) / 10.0f, toInt(f[3]) / 10.0f,
-                    toInt(f[4], DM_HP));
+                    toInt(f[4], DM_HP), armor);
         if (netMode == NET_HOST) netBroadcast(ev.data);
         return;
     }

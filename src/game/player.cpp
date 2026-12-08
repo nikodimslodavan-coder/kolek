@@ -134,8 +134,23 @@ void Game::updatePlayer(float dt, const Input& in)
     }
 }
 
+int Game::weaponMagSize() const
+{
+    return (netGame && mpMode == 1 && dmWeapon == 1) ? DM_RIFLE_MAG : MAG_SIZE;
+}
+
+float Game::weaponReloadTime(int missing) const
+{
+    int cap = weaponMagSize();
+    if (cap <= 0) return 0.0f;
+    float full = (netGame && mpMode == 1 && dmWeapon == 1) ? DM_RIFLE_RELOAD
+                                                           : RELOAD_FULL;
+    return full * static_cast<float>(missing) / static_cast<float>(cap);
+}
+
 void Game::updateWeapon(float dt, const Input& in)
 {
+    int cap = weaponMagSize();
     if (shootCd > 0) shootCd -= dt;
     if (muzzle > 0) muzzle -= dt;
     if (gunKick > 0) gunKick = std::max(0.0f, gunKick - dt);
@@ -143,13 +158,11 @@ void Game::updateWeapon(float dt, const Input& in)
     bool idle = player.hurt <= 0 && player.grounded && !player.climbing &&
                 std::fabs(player.vx) < 8.0f && std::fabs(player.vy) < 8.0f &&
                 !in.left && !in.right;
-    if (idle && mag < MAG_SIZE) {
+    if (idle && mag < cap) {
         standStill += dt;
         if (!reloading && standStill >= RELOAD_WAIT) {
             reloading = true;
-            reloadDuration = RELOAD_FULL *
-                             static_cast<float>(MAG_SIZE - mag) /
-                             static_cast<float>(MAG_SIZE);
+            reloadDuration = weaponReloadTime(cap - mag);
             reloadTimer = reloadDuration;
             standStill = 0;
         }
@@ -161,14 +174,17 @@ void Game::updateWeapon(float dt, const Input& in)
         reloadTimer -= dt;
         if (reloadTimer <= 0) {
             reloading = false;
-            mag = MAG_SIZE;
+            mag = cap;
             standStill = 0;
             spawnSparkle(player.x + player.w * 0.5f, player.y + 8.0f, 8,
                          SDL_Color{255, 220, 130, 255});
         }
     }
 
-    if (in.shootPressed && !reloading && shootCd <= 0.0f &&
+    // Автомат стреляет очередью, пока кнопка зажата; дробовик — по нажатию.
+    const bool automatic = (netGame && mpMode == 1 && dmWeapon == 1);
+    const bool wantFire = automatic ? in.shootHeld : in.shootPressed;
+    if (wantFire && !reloading && shootCd <= 0.0f &&
         player.hurt <= 0 && !player.climbing && player.grounded) {
         fireShot(in);
     }
@@ -176,27 +192,29 @@ void Game::updateWeapon(float dt, const Input& in)
 
 void Game::fireShot(const Input& in)
 {
+    int cap = weaponMagSize();
     if (mag <= 0) {
         if (!reloading && player.grounded && std::fabs(player.vx) < 8.0f &&
             !in.left && !in.right) {
             reloading = true;
-            reloadDuration = RELOAD_FULL * static_cast<float>(MAG_SIZE - mag) /
-                             static_cast<float>(MAG_SIZE);
+            reloadDuration = weaponReloadTime(cap - mag);
             reloadTimer = reloadDuration;
             standStill = 0;
         }
         return;
     }
 
+    const bool rifle = (netGame && mpMode == 1 && dmWeapon == 1);
     --mag;
-    shootCd = SHOT_COOLDOWN;
-    muzzle = 0.10f;
-    gunKick = 0.14f;
+    if (netGame && mpMode == 1) dmAmmo[dmWeapon] = mag;
+    shootCd = rifle ? DM_RIFLE_COOLDOWN : SHOT_COOLDOWN;
+    muzzle = rifle ? 0.05f : 0.10f;
+    gunKick = rifle ? 0.05f : 0.14f;
     mpSendShot();
 
-    // Мгновенное попадание: дробь летит лучами на всю длину экрана.
-    // Прицел вверх/вниз поворачивает дробовик на 30 градусов,
-    // а каждая дробина уходит под своим углом внутри конуса разброса.
+    // Мгновенное попадание: лучи летят на всю длину экрана.
+    // Прицел вверх/вниз поворачивает оружие на 30 градусов, а дробь
+    // уходит веером; автомат бьёт одной меткой пулей.
     float aimAng = player.lookY * AIM_DIAG;
     float dirX = player.facing * std::cos(aimAng);
     float dirY = std::sin(aimAng);
@@ -207,18 +225,25 @@ void Game::fireShot(const Input& in)
     float baseAng = std::atan2(dirY, dirX);
 
     // Клиент не наносит урон сам: хост авторитетен для монстров. Отправляем
-    // дуло и угол, хост повторит веер дроби по своей копии мира. Хост тоже
-    // рассылает свой выстрел — клиенты рисуют трассеры, но урон не считают.
-    if (netMode != NET_OFF && netGame) mpSendFire(ox, oy, baseAng, player.facing);
+    // дуло, угол и оружие, хост повторит выстрел по своей копии мира.
+    if (netMode != NET_OFF && netGame)
+        mpSendFire(ox, oy, baseAng, player.facing, rifle ? 1 : 0);
 
     // В DEATHMATCH хост сам считает попадания по чужим телам.
     if (netMode == NET_HOST && netGame && mpMode == 1)
-        mpDmHostFire(netLocalId, ox, oy, baseAng, player.facing);
+        mpDmHostFire(netLocalId, ox, oy, baseAng, player.facing,
+                     rifle ? 1 : 0);
 
-    for (int i = 0; i < PELLET_COUNT; ++i) {
-        // Веер: средняя дробина летит прямо, крайние — в стороны.
-        float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
-        float ang = baseAng + fan + rndf(rngState, -0.006f, 0.006f);
+    const int rays = rifle ? 1 : PELLET_COUNT;
+    for (int i = 0; i < rays; ++i) {
+        float ang;
+        if (rifle) {
+            ang = baseAng + rndf(rngState, -DM_RIFLE_SPREAD, DM_RIFLE_SPREAD);
+        } else {
+            // Веер: средняя дробина летит прямо, крайние — в стороны.
+            float fan = (i - (PELLET_COUNT - 1) * 0.5f) * SHOT_SPREAD;
+            ang = baseAng + fan + rndf(rngState, -0.006f, 0.006f);
+        }
         float dx = std::cos(ang);
         float dy = std::sin(ang);
         Monster* hit = nullptr;
@@ -245,7 +270,8 @@ void Game::fireShot(const Input& in)
             }
             if (hit) break;
         }
-        if (hit && netMode != NET_CLIENT) damageMonster(*hit, 1, player.facing);
+        if (hit && netMode != NET_CLIENT)
+            damageMonster(*hit, rifle ? 2 : 1, player.facing);
 
         // Угасающий трассер: от дула до точки попадания или до конца экрана.
         Tracer tr;
@@ -253,25 +279,35 @@ void Game::fireShot(const Input& in)
         tr.y0 = oy;
         tr.x1 = ex;
         tr.y1 = ey;
-        tr.life = tr.maxLife = rndf(rngState, 0.18f, 0.24f);
-        int warm = static_cast<int>(rndf(rngState, -18.0f, 12.0f));
-        tr.color = SDL_Color{255, static_cast<Uint8>(226 + warm),
-                             static_cast<Uint8>(150 + warm / 2), 255};
+        if (rifle) {
+            tr.life = tr.maxLife = rndf(rngState, 0.10f, 0.14f);
+            tr.color = SDL_Color{255, 238, 180, 255};
+        } else {
+            tr.life = tr.maxLife = rndf(rngState, 0.18f, 0.24f);
+            int warm = static_cast<int>(rndf(rngState, -18.0f, 12.0f));
+            tr.color = SDL_Color{255, static_cast<Uint8>(226 + warm),
+                                 static_cast<Uint8>(150 + warm / 2), 255};
+        }
         tracers.push_back(tr);
     }
 
-    for (int i = 0; i < PELLET_COUNT; ++i) {
-        float ang = baseAng + rndf(rngState, -0.42f, 0.42f);
-        float spd = rndf(rngState, 25.0f, 95.0f);
+    const int sparks = rifle ? 2 : PELLET_COUNT;
+    for (int i = 0; i < sparks; ++i) {
+        float spread = rifle ? 0.18f : 0.42f;
+        float ang = baseAng + rndf(rngState, -spread, spread);
+        float spd = rifle ? rndf(rngState, 60.0f, 120.0f)
+                          : rndf(rngState, 25.0f, 95.0f);
         Particle p;
         p.x = ox;
         p.y = oy;
         p.vx = std::cos(ang) * spd;
         p.vy = std::sin(ang) * spd;
         p.life = p.maxLife = rndf(rngState, 0.12f, 0.30f);
-        p.size = rndf(rngState, 1.0f, 3.0f);
+        p.size = rifle ? rndf(rngState, 1.0f, 2.0f)
+                       : rndf(rngState, 1.0f, 3.0f);
         p.grav = -40;
-        p.color = SDL_Color{210, 205, 190, 170};
+        p.color = rifle ? SDL_Color{200, 210, 225, 180}
+                        : SDL_Color{210, 205, 190, 170};
         parts.push_back(p);
     }
     {
@@ -287,10 +323,11 @@ void Game::fireShot(const Input& in)
         parts.push_back(c);
     }
 
-    // Отдача: горизонтальный выстрел толкает Коляна назад.
-    // При прицеле вверх/вниз отдачу не учитываем.
-    if (player.lookY == 0) player.vx -= player.facing * RECOIL_KICK;
-    shake = std::max(shake, 0.16f);
+    // Отдача: горизонтальный выстрел толкает Коляна назад. Автомат бьёт
+    // слабее, но чаще. При прицеле вверх/вниз отдачу не учитываем.
+    if (player.lookY == 0)
+        player.vx -= player.facing * (rifle ? 90.0f : RECOIL_KICK);
+    shake = std::max(shake, rifle ? 0.10f : 0.16f);
 }
 
 

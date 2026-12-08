@@ -88,6 +88,14 @@ constexpr int   DM_HP          = 100;
 constexpr int   DM_PELLET_DMG  = 10;
 constexpr int   DM_FRAG_LIMIT  = 10;
 constexpr float DM_RESPAWN_TIME = 1.8f;
+// Бронежилет держит шесть попаданий: каждое гасит свою дробину.
+constexpr int   DM_ARMOR_HITS  = 6;
+// Автомат: очередь по одному меткому выстрелу, магазин на 30 патронов.
+constexpr int   DM_RIFLE_MAG   = 30;
+constexpr int   DM_RIFLE_DMG   = 7;
+constexpr float DM_RIFLE_COOLDOWN = 0.11f;
+constexpr float DM_RIFLE_SPREAD   = 0.02f;
+constexpr float DM_RIFLE_RELOAD   = 1.30f;
 enum DeathCause {
     DEATH_SPIDER = 0, DEATH_BAT = 1, DEATH_BULLET = 2, DEATH_DOBERMAN = 3,
     DEATH_FALL = 4, DEATH_BOSS = 5, DEATH_GRENADE = 6, DEATH_SUITCASE = 7

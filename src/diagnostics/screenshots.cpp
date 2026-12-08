@@ -136,9 +136,14 @@ void Game::makeScenarios()
         netRemotes[i].body.y = netRemotes[i].targetY = player.y;
     }
     dmHp = 70;
+    dmArmor = 4;
+    dmWeapon = 1;
+    mag = 23;
+    dmAmmo[1] = 23;
     dmFrags = 4;
     netPlayers[0].frags = 4;
     netPlayers[0].hp = 70;
+    netPlayers[0].armor = 4;
     netPlayers[1].frags = 3;
     netPlayers[1].hp = 100;
     netPlayers[2].frags = 2;
@@ -159,7 +164,12 @@ void Game::makeScenarios()
     netGame = false;
     mpMode = 0;
     dmHp = DM_HP;
+    dmArmor = DM_ARMOR_HITS;
     dmFrags = 0;
+    dmWeapon = 0;
+    dmAmmo[0] = MAG_SIZE;
+    dmAmmo[1] = DM_RIFLE_MAG;
+    mag = MAG_SIZE;
     dmWinnerId = 0;
     netPlayers.clear();
     netRemotes.clear();
