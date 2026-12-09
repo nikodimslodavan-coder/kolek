@@ -13,6 +13,7 @@ void Game::takeCup(int index, bool local)
     c.taken = true;
     ++cupsGot;
     score += CUP_SCORE;
+    audio.play(SFX_PICKUP, 0.85f);
     addScorePopup(CUP_SCORE, SDL_Color{255, 226, 140, 255});
     if (c.ty >= 0 && c.ty < lvl.h && c.tx >= 0 && c.tx < lvl.w)
         lvl.rows[c.ty][c.tx] = '.';
@@ -80,6 +81,7 @@ void Game::checkPickups()
         if (overlapRect(player.x, player.y, player.w, player.h,
                         jw.x - 2.0f, jw.y - 2.0f, 15.0f, 14.0f)) {
             jw.taken = true;
+            audio.play(SFX_PICKUP, 0.7f);
             if (jw.type == 5) {
                 // Чемодан не даёт очков: он запускает финальную сцену с
                 // деньгами и слайд от братвы.
@@ -123,6 +125,7 @@ void Game::checkDoor(float dt)
     winDelay += dt;
     if (winDelay > 0.8f) {
         winDelay = 0;
+        audio.play(SFX_DOOR, 0.9f);
         if (netMode == NET_CLIENT) {
             // Клиент не переключает уровень сам: он просит хоста открыть
             // дверь и повторяет запрос, пока не придёт ADVANCE. Повтор
@@ -301,6 +304,7 @@ void Game::killPlayer(int cause)
     deathCause = cause;
     deathTimer = 0;
     state = ST_DYING;
+    audio.play(SFX_DEATH, 0.9f);
 
     player.vx = player.vy = 0;
     shake = 0.8f;

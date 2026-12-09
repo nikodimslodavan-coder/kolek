@@ -14,6 +14,7 @@ set(KOLEK_SOURCES
     src/game/monsters.cpp
     src/game/effects.cpp
     src/game/progression.cpp
+    src/audio/audio.cpp
     src/net/netgame.cpp
     src/net/netui.cpp
     src/net/net_stub.cpp

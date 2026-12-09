@@ -67,6 +67,7 @@ void Game::updatePlayer(float dt, const Input& in)
             player.coyote = 0;
             player.jumpBuf = 0;
             player.airJumps = 1;
+            audio.play(SFX_JUMP, 0.55f);
             spawnDust(player.x + player.w / 2, player.y + player.h, 4,
                       SDL_Color{220, 220, 200, 180});
         }
@@ -78,6 +79,7 @@ void Game::updatePlayer(float dt, const Input& in)
             player.coyote = 0;
             player.grounded = false;
             player.airJumps = 1;
+            audio.play(SFX_JUMP, 0.8f);
             spawnDust(player.x + player.w / 2, player.y + player.h, 5,
                       SDL_Color{210, 200, 180, 160});
         } else if (player.jumpBuf > 0 && player.airJumps > 0) {
@@ -86,6 +88,7 @@ void Game::updatePlayer(float dt, const Input& in)
             player.jumpBuf = 0;
             player.vy = -JUMP_SPEED * 0.90f;
             player.grounded = false;
+            audio.play(SFX_JUMP, 0.65f);
             spawnSparkle(player.x + player.w / 2, player.y + player.h, 10,
                          SDL_Color{150, 220, 255, 230});
             spawnDust(player.x + player.w / 2, player.y + player.h, 5,
@@ -101,6 +104,7 @@ void Game::updatePlayer(float dt, const Input& in)
     moveY(lvl, player, player.vy * dt);
 
     if (!wasGrounded && player.grounded && fallSpeed > 190.0f) {
+        audio.play(SFX_LAND, 0.55f);
         spawnDust(player.x + player.w / 2, player.y + player.h, 6,
                   SDL_Color{205, 195, 175, 170});
         shake = std::max(shake, 0.07f);
@@ -165,6 +169,7 @@ void Game::updateWeapon(float dt, const Input& in)
             reloadDuration = weaponReloadTime(cap - mag);
             reloadTimer = reloadDuration;
             standStill = 0;
+            audio.play(SFX_RELOAD, 0.45f);
         }
     } else if (!reloading) {
         standStill = 0;
@@ -176,6 +181,7 @@ void Game::updateWeapon(float dt, const Input& in)
             reloading = false;
             mag = cap;
             standStill = 0;
+            audio.play(SFX_RELOAD, 0.30f);
             spawnSparkle(player.x + player.w * 0.5f, player.y + 8.0f, 8,
                          SDL_Color{255, 220, 130, 255});
         }
@@ -200,6 +206,7 @@ void Game::fireShot(const Input& in)
             reloadDuration = weaponReloadTime(cap - mag);
             reloadTimer = reloadDuration;
             standStill = 0;
+            audio.play(SFX_RELOAD, 0.45f);
         }
         return;
     }
@@ -210,6 +217,7 @@ void Game::fireShot(const Input& in)
     shootCd = rifle ? DM_RIFLE_COOLDOWN : SHOT_COOLDOWN;
     muzzle = rifle ? 0.05f : 0.10f;
     gunKick = rifle ? 0.05f : 0.14f;
+    audio.play(rifle ? SFX_RIFLE : SFX_SHOTGUN, rifle ? 0.55f : 1.0f);
     mpSendShot();
 
     // Мгновенное попадание: лучи летят на всю длину экрана.
@@ -336,6 +344,7 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
     if (m.dead) return;
     m.hp -= dmg;
     m.hurtFlash = 0.12f;
+    audio.play(SFX_HIT, 0.30f);
     // Гиганта с места не сдвинуть дробью.
     if (m.type != 4)
         m.b.vx += (dirX >= 0.0f ? 1.0f : -1.0f) * 24.0f;
@@ -377,6 +386,7 @@ void Game::damageMonster(Monster& m, int dmg, float dirX)
     if (m.hp <= 0) {
         m.dead = true;
         ++kills;
+        audio.play(SFX_MONSTER_DIE, m.type == 4 ? 0.9f : 0.55f);
         score += KILL_SCORE[m.type];
         addScorePopup(KILL_SCORE[m.type], SDL_Color{255, 226, 150, 255});
         shake = std::max(shake, m.type == 4 ? 0.55f : 0.30f);

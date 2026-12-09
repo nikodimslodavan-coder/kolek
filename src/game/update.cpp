@@ -24,12 +24,16 @@ void Game::update(float dt, const Input& in)
         // Мир и все таймеры стоят, пока игрок принимает решение.
         const ExitAction action = exitAction;
         if (in.back) {
+            audio.play(SFX_MENU, 0.35f);
             if (action == EXIT_GAME) exitSkipPrompt = true;
             exitAction = EXIT_NONE;
         } else {
-            if (in.menuUp || in.menuDown || in.menuLeft || in.menuRight)
+            if (in.menuUp || in.menuDown || in.menuLeft || in.menuRight) {
+                audio.play(SFX_MENU, 0.25f);
                 exitAccepted = !exitAccepted;
+            }
             if (in.confirm) {
+                audio.play(SFX_MENU, 0.5f);
                 if (exitAccepted) {
                     if (action == EXIT_GAME) {
                         quitRequested = true;
@@ -78,11 +82,16 @@ void Game::update(float dt, const Input& in)
             requestExit(EXIT_GAME);
             return;
         }
-        if (in.menuUp)
+        if (in.menuUp) {
+            audio.play(SFX_MENU, 0.25f);
             menuIndex = (menuIndex + 3) % 4;
-        if (in.menuDown)
+        }
+        if (in.menuDown) {
+            audio.play(SFX_MENU, 0.25f);
             menuIndex = (menuIndex + 1) % 4;
+        }
         if (in.confirm) {
+            audio.play(SFX_MENU, 0.5f);
             if (menuIndex == 0) {
                 startGame();
                 // Пробел, которым начали игру, не должен сразу превращаться в прыжок.
@@ -111,16 +120,19 @@ void Game::update(float dt, const Input& in)
             settingsIndex = (settingsIndex + rows - 1) % rows;
         if (in.menuDown)
             settingsIndex = (settingsIndex + 1) % rows;
+        if (in.menuUp || in.menuDown) audio.play(SFX_MENU, 0.25f);
         if (settingsIndex < CA_COUNT) {
             if (in.menuLeft) settingsSlot = 0;
             if (in.menuRight) settingsSlot = 1;
         }
         if (in.back) {
+            audio.play(SFX_MENU, 0.35f);
             state = ST_TITLE;
             menuIndex = 1;
             return;
         }
         if (in.confirm) {
+            audio.play(SFX_MENU, 0.5f);
             if (settingsIndex < CA_COUNT) {
                 bindTarget = settingsIndex;
                 bindSlot = settingsSlot;
@@ -277,6 +289,7 @@ void Game::update(float dt, const Input& in)
     }
     if (state == ST_SLIDE) {
         if (in.confirm || in.back) {
+            audio.play(SFX_MENU, 0.4f);
             ++slideIndex;
             if (slideIndex >= static_cast<int>(slideTexts.size())) {
                 int next = slideNextLevel;

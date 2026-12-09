@@ -6,6 +6,7 @@
 #include "core/input.h"
 #include "input/controls.h"
 #include "input/touch_controls.h"
+#include "audio/audio.h"
 #include "net/net.h"
 #include <SDL.h>
 #include <cmath>
@@ -79,6 +80,7 @@ struct Game {
     int state = ST_TITLE;
     Controls controls;
     TouchControls touch;
+    Audio audio;
     int menuIndex = 0;
     int settingsIndex = 0;
     int settingsSlot = 0;         // 0 или 1 — какую из двух клавиш меняем

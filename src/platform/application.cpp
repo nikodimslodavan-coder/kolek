@@ -88,9 +88,12 @@ int runApplication(int argc, char** argv)
         SDL_Quit();
         return 1;
     }
+    // В режиме автопроверки звук не нужен и не должен шуметь на CI.
+    if (!smoke) game.audio.init();
 
     if (smoke) {
         game.runSmoke();
+        game.audio.shutdown();
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
         SDL_Quit();
@@ -220,6 +223,7 @@ int runApplication(int argc, char** argv)
         SDL_RenderPresent(ren);
     }
 
+    game.audio.shutdown();
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();

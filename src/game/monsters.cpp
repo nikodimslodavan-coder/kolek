@@ -138,6 +138,7 @@ void Game::updateMonsters(float dt)
                     // Не чаще одного выстрела в две секунды.
                     m.throwCd = 2.0f;
                     m.anim += 1.8f;
+                    audio.play(SFX_ENEMY_SHOT, 0.30f);
                     spawnSparkle(k.x, k.y, 3, SDL_Color{255, 226, 150, 200});
                 }
             } else {
@@ -355,6 +356,7 @@ void Game::updateBullets(float dt)
         // Пуля врезается в стену (или ступень) — искры и вон.
         if (lvl.solidRect(k.x - 2.0f, k.y - 1.0f, 4.0f, 2.0f) ||
             lvl.stepRect(k.x - 2.0f, k.y - 1.0f, 4.0f, 2.0f)) {
+            audio.play(SFX_HIT, 0.18f);
             spawnSparkle(k.x, k.y, 5, SDL_Color{222, 205, 168, 220});
             continue;
         }
@@ -381,6 +383,7 @@ void Game::throwBossGrenade(const Body& b)
     g.vy = -210.0f;
     g.fuse = 1.6f;
     grenades.push_back(g);
+    audio.play(SFX_THROW, 0.35f);
     spawnSparkle(g.x, g.y, 4, SDL_Color{255, 180, 90, 255});
 }
 
@@ -407,6 +410,7 @@ void Game::throwBossGrenade4(const Body& b)
         g.fuse = s.fuse;
         grenades.push_back(g);
     }
+    audio.play(SFX_THROW, 0.45f);
     spawnSparkle(ox, oy, 10, SDL_Color{255, 180, 90, 255});
 }
 
@@ -426,6 +430,7 @@ void Game::throwWindowGrenade(const Body& b)
     g.vy = clampf(g.vy, -420.0f, 80.0f);
     g.fuse = flight + 0.25f;
     grenades.push_back(g);
+    audio.play(SFX_THROW, 0.35f);
     spawnSparkle(g.x, g.y, 4, SDL_Color{255, 180, 90, 255});
 }
 
@@ -433,6 +438,7 @@ void Game::explodeGrenade(const Grenade& g)
 {
     shake = std::max(shake, 0.55f);
     hurtFlash = std::max(hurtFlash, 0.35f);
+    audio.play(SFX_EXPLOSION, 1.0f);
     spawnSparkle(g.x, g.y, 26, SDL_Color{255, 176, 70, 255});
     spawnSparkle(g.x, g.y, 14, SDL_Color{255, 226, 150, 255});
     spawnSparkle(g.x, g.y, 10, SDL_Color{70, 66, 62, 210});
